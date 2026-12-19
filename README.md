@@ -6,6 +6,7 @@
 
 - `Conversation`：对话时间轴容器，负责滚动、历史分页触发与状态横幅。
 - `Transcript` / `AssistantTurn` / `UserMessage` / `ToolPanel` / `Markdown`：消息与工具时间轴渲染。
+- `ShellTool`：shell 等命令行工具的轻量展示（直接显示 `$ 命令`，输出按终端文本呈现），`ToolPanel` 自动分流。
 - `EmptyState` / `Banners` / `ChatHeader`：空状态、阻塞横幅与标题。
 - `createTranscript` / `applyTranscriptEvent`：把事件流投影为时间轴条目；组件只消费投影结果。
 - `Message` / `MessageResponse` / `Tool` / `CodeBlock` 等可复用基础组件。

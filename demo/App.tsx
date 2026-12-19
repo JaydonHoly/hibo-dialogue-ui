@@ -1,13 +1,46 @@
 import { useMemo, useState } from "react";
+import { CheckIcon, CopyIcon } from "lucide-react";
 import {
+  AssistantTurn,
+  Banners,
+  ChatHeader,
+  CodeBlock,
   Conversation,
+  EmptyState,
+  Markdown,
+  Message,
+  MessageAction,
+  MessageActions,
+  MessageContent,
+  MessageResponse,
+  ShellTool,
+  Shimmer,
+  Tool,
+  ToolContent,
+  ToolHeader,
+  ToolInput,
+  ToolOutput,
+  ToolPanel,
+  Transcript,
+  UserMessage,
   applyTranscriptEvent,
   createTranscript,
+  getStatusBadge,
   type BlockedInfo,
   type SessionStatus,
+  type ToolEntry,
+  type ToolState,
   type TranscriptModel,
+  type TurnEntry,
   type TurnEvent,
+  type UserEntry,
 } from "../src/index.ts";
+
+const TS = "2026-12-19T12:00:00.000Z";
+
+function liveTs(millisecondsAgo: number): string {
+  return new Date(Date.now() - millisecondsAgo).toISOString();
+}
 
 const DEMO_EVENTS: TurnEvent[] = [
   {
@@ -74,6 +107,52 @@ const DEMO_EVENTS: TurnEvent[] = [
     turn_id: "t1",
     data: { status: "completed", reason: "complete", text: "当前工作目录是空的。" },
   },
+  {
+    seq: 8,
+    type: "message.accepted",
+    ts: liveTs(4_000),
+    turn_id: null,
+    data: {
+      message_id: "m2",
+      text: "再帮我看看 src/main.tsx 里有什么。",
+      attachments: [],
+    },
+  },
+  {
+    seq: 9,
+    type: "turn.started",
+    ts: liveTs(3_000),
+    turn_id: "t2",
+    data: { trigger_message_id: "m2" },
+  },
+  {
+    seq: 10,
+    type: "model.committed",
+    ts: liveTs(2_500),
+    turn_id: "t2",
+    data: { step: 0, finish: "tool_calls", text: "我先读取文件。", tool_calls: [] },
+  },
+  {
+    seq: 11,
+    type: "tool.call",
+    ts: liveTs(2_000),
+    turn_id: "t2",
+    data: { step: 0, call_id: "c2", name: "shell", args: { command: "npm test" } },
+  },
+  {
+    seq: 12,
+    type: "model.delta",
+    ts: liveTs(800),
+    turn_id: "t2",
+    data: { turn_id: "t2", step: 1, attempt: 1, text: "正在整理文件内容" },
+  },
+  {
+    seq: 13,
+    type: "model.delta",
+    ts: liveTs(300),
+    turn_id: "t2",
+    data: { turn_id: "t2", step: 1, attempt: 1, text: "，马上就好…" },
+  },
 ];
 
 function buildTranscript(): TranscriptModel {
@@ -82,48 +161,723 @@ function buildTranscript(): TranscriptModel {
   return transcript;
 }
 
+async function loadDemoAttachment(artifact: string): Promise<Blob> {
+  const fileName = artifact.split("/").pop() ?? artifact;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" rx="16" fill="#edf3fe"/><circle cx="160" cy="84" r="38" fill="#4176e6"/><text x="160" y="90" font-size="14" text-anchor="middle" fill="#ffffff" font-family="sans-serif">IMG</text><text x="160" y="152" font-size="12" text-anchor="middle" fill="#61666b" font-family="sans-serif">${fileName}</text></svg>`;
+  return new Blob([svg], { type: "image/svg+xml" });
+}
+
+const USER_SHORT: UserEntry = {
+  kind: "user",
+  messageId: "u-short",
+  text: "帮我检查一下这个项目。",
+  attachments: [],
+  ts: TS,
+};
+
+const USER_LONG: UserEntry = {
+  kind: "user",
+  messageId: "u-long",
+  text: [
+    "第一段：这是一条超过三行的用户消息，用来演示自动折叠与“展开全部”。",
+    "第二段：消息内容支持 **Markdown**，比如行内代码 `npm test` 和列表。",
+    "- 要点一：折叠遮罩会渐隐底部内容。",
+    "- 要点二：点击“展开全部”后显示完整高度。",
+    "- 要点三：展开后还可以再次折叠。",
+    "第三段：这一段保证内容高度确实超过三行。",
+    "第四段：继续补充一些文字，让折叠效果更明显。",
+  ].join("\n\n"),
+  attachments: [],
+  ts: TS,
+};
+
+const USER_ATTACHMENTS: UserEntry = {
+  kind: "user",
+  messageId: "u-attachments",
+  text: "参考这些附件，帮我整理一份汇总。",
+  attachments: [
+    { name: "截图.png", artifact: "demo/screenshot.png" },
+    { name: "方案.docx", artifact: "demo/plan.docx" },
+    { name: "数据.xlsx", artifact: "demo/data.xlsx" },
+    { name: "汇报.pptx", artifact: "demo/deck.pptx" },
+    { name: "报告.pdf", artifact: "demo/report.pdf" },
+    { name: "脚本.py", artifact: "demo/script.py" },
+    { name: "main.ts", artifact: "demo/main.ts" },
+    { name: "归档.zip", artifact: "demo/archive.zip" },
+    { name: "未知文件.bin", artifact: "demo/unknown.bin" },
+  ],
+  ts: TS,
+};
+
+const RUNNING_TOOL: ToolEntry = {
+  callId: "tp-running",
+  name: "read_file",
+  args: { path: "src/index.ts" },
+  step: 0,
+  state: "running",
+  ok: null,
+  code: null,
+  preview: null,
+};
+
+const OK_TOOL: ToolEntry = {
+  callId: "tp-ok",
+  name: "shell",
+  args: { command: "npm test" },
+  step: 0,
+  state: "ok",
+  ok: true,
+  code: "ok",
+  preview: "3 tests passed",
+};
+
+const FAIL_TOOL: ToolEntry = {
+  callId: "tp-fail",
+  name: "http_request",
+  args: { url: "https://example.invalid" },
+  step: 0,
+  state: "fail",
+  ok: false,
+  code: "E_NETWORK",
+  preview: "连接超时",
+};
+
+const SHELL_RUNNING_TOOL: ToolEntry = {
+  callId: "shell-running",
+  name: "shell",
+  args: { command: "npm install" },
+  step: 0,
+  state: "running",
+  ok: null,
+  code: null,
+  preview: null,
+};
+
+const SHELL_OK_TOOL: ToolEntry = {
+  callId: "shell-ok",
+  name: "shell",
+  args: { command: "npm test" },
+  step: 0,
+  state: "ok",
+  ok: true,
+  code: "ok",
+  preview:
+    '> hibo-dialogue-ui@0.1.0 test\n> node --test "test/**/*.test.mjs"\n\n# tests 3\n# pass 3\n# fail 0',
+};
+
+const SHELL_FAIL_TOOL: ToolEntry = {
+  callId: "shell-fail",
+  name: "shell",
+  args: { command: "npm run build" },
+  step: 0,
+  state: "fail",
+  ok: false,
+  code: "E_EXIT_1",
+  preview:
+    "src/core/transcript.ts(12,5): error TS2322: Type 'string' is not assignable to type 'number'.",
+};
+
+const TOOL_STATES: ToolState[] = [
+  "approval-requested",
+  "approval-responded",
+  "input-available",
+  "input-streaming",
+  "output-available",
+  "output-denied",
+  "output-error",
+];
+
+const BLOCKED_INFO: BlockedInfo = {
+  code: "rate_limited",
+  message: "模型服务限流，请稍后重试",
+  retryable: true,
+};
+
+const CODE_SAMPLE = `export interface TurnEvent {
+  seq: number | null;
+  type: string;
+  ts?: string;
+  turn_id?: string | null;
+  data?: Record<string, unknown>;
+}
+
+export function applyTranscriptEvent(
+  transcript: Transcript,
+  event: TurnEvent,
+): void {
+  // 投影逻辑
+}`;
+
+const SECTION_NAV = [
+  { id: "conversation", label: "Conversation" },
+  { id: "transcript", label: "Transcript" },
+  { id: "user-message", label: "UserMessage" },
+  { id: "assistant-turn", label: "AssistantTurn" },
+  { id: "tool-panel", label: "ToolPanel" },
+  { id: "banners", label: "Banners" },
+  { id: "header-empty", label: "ChatHeader / EmptyState" },
+  { id: "markdown", label: "Markdown" },
+  { id: "message-primitives", label: "Message" },
+  { id: "tool-primitives", label: "Tool" },
+  { id: "code-shimmer", label: "CodeBlock / Shimmer" },
+];
+
+function Section({
+  id,
+  title,
+  description,
+  tag,
+  children,
+}: {
+  id: string;
+  title: string;
+  description: string;
+  tag: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="showcase-section" id={id}>
+      <div className="showcase-section-head">
+        <div>
+          <h2>{title}</h2>
+          <p>{description}</p>
+        </div>
+        <code className="showcase-tag">{tag}</code>
+      </div>
+      {children}
+    </section>
+  );
+}
+
 export function App() {
   const transcript = useMemo(buildTranscript, []);
-  const [status, setStatus] = useState<SessionStatus>("idle");
-  const blockedInfo: BlockedInfo | null =
-    status === "blocked"
-      ? { code: "rate_limited", message: "模型服务限流，稍后重试", retryable: true }
-      : null;
+  const emptyTranscript = useMemo(() => createTranscript(), []);
+  const [status, setStatus] = useState<SessionStatus>("running");
+  const [dark, setDark] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [bannerNote, setBannerNote] = useState("—");
+  const [copied, setCopied] = useState(false);
+
+  const blockedInfo: BlockedInfo | null = status === "blocked" ? BLOCKED_INFO : null;
+
+  const turns = useMemo(() => {
+    const running: TurnEntry = {
+      kind: "turn",
+      turnId: "show-running",
+      triggerMessageId: null,
+      startedAt: new Date(Date.now() - 42_000).toISOString(),
+      status: "running",
+      tools: [
+        {
+          callId: "run-c1",
+          name: "shell",
+          args: { command: "npm test" },
+          step: 0,
+          state: "ok",
+          ok: true,
+          code: "ok",
+          preview: "3 tests passed",
+        },
+      ],
+      texts: { "0": "先跑一下测试。" },
+      streaming: { step: 1, attempt: 1, text: "测试已通过，正在整理结论…" },
+      blocked: null,
+      end: null,
+    };
+
+    const blocked: TurnEntry = {
+      kind: "turn",
+      turnId: "show-blocked",
+      triggerMessageId: null,
+      startedAt: TS,
+      status: "blocked",
+      tools: [],
+      texts: { "0": "准备调用模型…" },
+      streaming: null,
+      blocked: { code: "rate_limited", message: "模型服务限流，请稍后重试", retryable: true },
+      end: null,
+    };
+
+    const canceled: TurnEntry = {
+      kind: "turn",
+      turnId: "show-canceled",
+      triggerMessageId: null,
+      startedAt: TS,
+      status: "canceled",
+      tools: [],
+      texts: { "0": "已开始生成回答。" },
+      streaming: null,
+      blocked: null,
+      end: {
+        status: "canceled",
+        reason: "user_canceled",
+        code: null,
+        message: null,
+        text: "",
+      },
+    };
+
+    const failed: TurnEntry = {
+      kind: "turn",
+      turnId: "show-failed",
+      triggerMessageId: null,
+      startedAt: TS,
+      status: "failed",
+      tools: [],
+      texts: {},
+      streaming: null,
+      blocked: null,
+      end: {
+        status: "failed",
+        reason: "tool_error",
+        code: "E_TOOL_TIMEOUT",
+        message: "工具执行超时",
+        text: "",
+      },
+    };
+
+    const completed: TurnEntry = {
+      kind: "turn",
+      turnId: "show-completed",
+      triggerMessageId: null,
+      startedAt: TS,
+      status: "completed",
+      tools: [
+        {
+          callId: "done-c1",
+          name: "shell",
+          args: { command: "dir /a" },
+          step: 0,
+          state: "ok",
+          ok: true,
+          code: "ok",
+          preview: "0 个文件，0 字节",
+        },
+        {
+          callId: "done-c2",
+          name: "http_request",
+          args: { url: "https://example.invalid" },
+          step: 0,
+          state: "fail",
+          ok: false,
+          code: "E_NETWORK",
+          preview: "连接超时",
+        },
+      ],
+      texts: {
+        "1": "目录已经检查完了。",
+        "2": "当前工作目录是空的。\n\n```ts\nconst answer = 42;\n```\n\n| 项目 | 结果 |\n| --- | --- |\n| 文件数 | 0 |\n| 大小 | 0 B |",
+      },
+      streaming: null,
+      blocked: null,
+      end: {
+        status: "completed",
+        reason: "complete",
+        code: null,
+        message: null,
+        text: "当前工作目录是空的。",
+      },
+    };
+
+    return { running, blocked, canceled, failed, completed };
+  }, []);
+
+  async function copySample() {
+    try {
+      await navigator.clipboard.writeText("MessageResponse：复制成功");
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+      setNotice("已复制示例文本");
+    } catch {
+      setNotice("当前环境不支持剪贴板");
+    }
+  }
 
   return (
-    <div className="demo-page">
-      <div className="demo-shell">
-        <div className="demo-toolbar">
-          <span>状态预览</span>
-          {(["idle", "running", "blocked"] as const).map((item) => (
-            <button
-              aria-pressed={status === item}
-              key={item}
-              onClick={() => setStatus(item)}
-              type="button"
-            >
-              {item}
-            </button>
-          ))}
+    <div className={dark ? "dark showcase-page" : "showcase-page"}>
+      <header className="showcase-topbar">
+        <div className="showcase-brand">
+          <span className="showcase-logo">H</span>
+          <div className="showcase-brand-text">
+            <strong>hibo-dialogue-ui</strong>
+            <span>组件总览 · 所有导出组件与状态预览</span>
+          </div>
         </div>
-        <Conversation
-          blockedInfo={blockedInfo}
-          contextKey="demo"
-          hasMoreHistory={false}
-          historyError={false}
-          loadAttachment={async () => new Blob()}
-          loading={false}
-          loadingOlder={false}
-          onCancel={() => setStatus("idle")}
-          onLoadOlder={() => undefined}
-          onOpenAttachment={() => undefined}
-          onResume={() => undefined}
-          status={status}
-          title="对话时间轴 Demo"
-          transcript={transcript}
-          transcriptVersion={1}
-        />
-      </div>
+        <button
+          className="showcase-mode-toggle"
+          type="button"
+          onClick={() => setDark((value) => !value)}
+        >
+          {dark ? "切到浅色" : "深色预览"}
+        </button>
+      </header>
+
+      <nav className="showcase-nav" aria-label="组件导航">
+        {SECTION_NAV.map((item) => (
+          <a href={`#${item.id}`} key={item.id}>
+            {item.label}
+          </a>
+        ))}
+      </nav>
+
+      <main className="showcase-main">
+        <Section
+          id="conversation"
+          title="Conversation"
+          description="完整对话时间轴：标题、滚动容器、历史加载、空状态、阻塞横幅。下面用事件流实时投影出两条用户消息，第二条 turn 仍在运行。"
+          tag="主容器"
+        >
+          <div className="showcase-toolbar">
+            <span className="showcase-toolbar-label">会话状态 status</span>
+            {(["idle", "running", "blocked", "unknown"] as const).map((item) => (
+              <button
+                aria-pressed={status === item}
+                className="showcase-pill"
+                key={item}
+                onClick={() => setStatus(item)}
+                type="button"
+              >
+                {item}
+              </button>
+            ))}
+            <span className="showcase-toolbar-hint">切换到 blocked 可查看底部 Banners</span>
+          </div>
+          <div className="showcase-frame showcase-frame--conversation">
+            <Conversation
+              blockedInfo={blockedInfo}
+              contextKey="showcase"
+              hasMoreHistory={false}
+              historyError={false}
+              loadAttachment={loadDemoAttachment}
+              loading={false}
+              loadingOlder={false}
+              onCancel={() => setStatus("idle")}
+              onLoadOlder={() => undefined}
+              onOpenAttachment={(artifact) => setNotice(`onOpenAttachment(${artifact})`)}
+              onResume={() => setStatus("running")}
+              status={status}
+              title="对话时间轴 Demo"
+              transcript={transcript}
+              transcriptVersion={1}
+            />
+          </div>
+        </Section>
+
+        <Section
+          id="transcript"
+          title="Transcript"
+          description="三种状态：loading 骨架屏、空状态（内嵌 EmptyState）、以及 loadingOlder 时顶部显示历史加载占位。"
+          tag="时间轴列表"
+        >
+          <div className="showcase-grid showcase-grid--three">
+            <div className="showcase-cell">
+              <div className="showcase-item-head">
+                <code>loading</code>
+                <span>骨架屏</span>
+              </div>
+              <div className="showcase-frame showcase-scroll">
+                <Transcript
+                  transcript={emptyTranscript}
+                  loading
+                  loadingOlder={false}
+                  onOpenAttachment={(artifact) => setNotice(`onOpenAttachment(${artifact})`)}
+                  loadAttachment={loadDemoAttachment}
+                />
+              </div>
+            </div>
+            <div className="showcase-cell">
+              <div className="showcase-item-head">
+                <code>entries.length === 0</code>
+                <span>空状态</span>
+              </div>
+              <div className="showcase-frame showcase-scroll">
+                <Transcript
+                  transcript={emptyTranscript}
+                  loading={false}
+                  loadingOlder={false}
+                  onOpenAttachment={(artifact) => setNotice(`onOpenAttachment(${artifact})`)}
+                  loadAttachment={loadDemoAttachment}
+                />
+              </div>
+            </div>
+            <div className="showcase-cell">
+              <div className="showcase-item-head">
+                <code>loadingOlder</code>
+                <span>历史加载中</span>
+              </div>
+              <div className="showcase-frame showcase-scroll">
+                <Transcript
+                  transcript={transcript}
+                  loading={false}
+                  loadingOlder
+                  onOpenAttachment={(artifact) => setNotice(`onOpenAttachment(${artifact})`)}
+                  loadAttachment={loadDemoAttachment}
+                />
+              </div>
+            </div>
+          </div>
+        </Section>
+
+        <Section
+          id="user-message"
+          title="UserMessage"
+          description="普通消息、超过三行的自动折叠、以及统一的附件卡片。图片附件通过 loadAttachment 加载并支持灯箱；文件附件按扩展名显示对应图标与扩展名标签，点击触发 onOpenAttachment。"
+          tag="用户消息"
+        >
+          <div className="showcase-stack">
+            <div className="showcase-item">
+              <div className="showcase-item-head">
+                <code>短消息</code>
+              </div>
+              <UserMessage
+                entry={USER_SHORT}
+                loadAttachment={loadDemoAttachment}
+                onOpenAttachment={(artifact) => setNotice(`onOpenAttachment(${artifact})`)}
+              />
+            </div>
+            <div className="showcase-item">
+              <div className="showcase-item-head">
+                <code>长消息 · 自动折叠</code>
+              </div>
+              <UserMessage
+                entry={USER_LONG}
+                loadAttachment={loadDemoAttachment}
+                onOpenAttachment={(artifact) => setNotice(`onOpenAttachment(${artifact})`)}
+              />
+            </div>
+            <div className="showcase-item">
+              <div className="showcase-item-head">
+                <code>附件 · image / word / excel / ppt / pdf / py / ts / zip / file</code>
+              </div>
+              <UserMessage
+                entry={USER_ATTACHMENTS}
+                loadAttachment={loadDemoAttachment}
+                onOpenAttachment={(artifact) => setNotice(`onOpenAttachment(${artifact})`)}
+              />
+            </div>
+          </div>
+        </Section>
+
+        <Section
+          id="assistant-turn"
+          title="AssistantTurn"
+          description="running 计时与流式文本、blocked、canceled、failed、completed（含工具调用、Markdown 与复制按钮）五种状态。"
+          tag="助手回合"
+        >
+          <div className="showcase-stack">
+            {(
+              [
+                ["running", turns.running],
+                ["blocked", turns.blocked],
+                ["canceled", turns.canceled],
+                ["failed", turns.failed],
+                ["completed", turns.completed],
+              ] as const
+            ).map(([label, turn]) => (
+              <div className="showcase-item" key={label}>
+                <div className="showcase-item-head">
+                  <code>{label}</code>
+                  <span>turn.status = {turn.status}</span>
+                </div>
+                <AssistantTurn turn={turn} />
+              </div>
+            ))}
+          </div>
+        </Section>
+
+        <Section
+          id="tool-panel"
+          title="ToolPanel"
+          description="ToolPanel 按工具名分流：shell 等命令行工具走项目自有的 ShellTool（直接显示命令，输出按终端文本呈现），其他工具走 ai-elements 的通用 Tool。点击标题可展开。"
+          tag="工具面板"
+        >
+          <div className="showcase-stack">
+            <div className="showcase-item">
+              <div className="showcase-item-head">
+                <code>ToolPanel · 折叠态</code>
+                <span>shell → ShellTool，其余 → 通用 Tool</span>
+              </div>
+              <ToolPanel tools={[RUNNING_TOOL, OK_TOOL, FAIL_TOOL]} />
+            </div>
+            <div className="showcase-item">
+              <div className="showcase-item-head">
+                <code>ShellTool · 运行效果</code>
+                <span>running / ok / fail</span>
+              </div>
+              <div className="showcase-stack">
+                <ShellTool defaultOpen tool={SHELL_RUNNING_TOOL} />
+                <ShellTool defaultOpen tool={SHELL_OK_TOOL} />
+                <ShellTool defaultOpen tool={SHELL_FAIL_TOOL} />
+              </div>
+            </div>
+          </div>
+        </Section>
+
+        <Section
+          id="banners"
+          title="Banners"
+          description="仅在 status === blocked 时渲染；点击取消/重试会触发对应回调（下方显示触发记录）。"
+          tag="阻塞横幅"
+        >
+          <div className="showcase-frame showcase-frame--banners">
+            <Banners
+              blockedInfo={BLOCKED_INFO}
+              onCancel={() => setBannerNote("onCancel 已触发")}
+              onResume={() => setBannerNote("onResume 已触发")}
+              status="blocked"
+            />
+          </div>
+          <p className="showcase-note">最近触发：{bannerNote}</p>
+        </Section>
+
+        <Section
+          id="header-empty"
+          title="ChatHeader / EmptyState"
+          description="标题栏在 title 为空时返回 null；EmptyState 支持默认标题、描述与自定义图标。"
+          tag="标题与空状态"
+        >
+          <div className="showcase-grid showcase-grid--two">
+            <div className="showcase-cell">
+              <div className="showcase-item-head">
+                <code>ChatHeader</code>
+              </div>
+              <div className="showcase-frame showcase-frame--plain">
+                <ChatHeader title="对话时间轴 Demo" />
+              </div>
+            </div>
+            <div className="showcase-cell">
+              <div className="showcase-item-head">
+                <code>EmptyState · 默认</code>
+              </div>
+              <div className="showcase-frame showcase-frame--empty">
+                <EmptyState />
+              </div>
+            </div>
+            <div className="showcase-cell">
+              <div className="showcase-item-head">
+                <code>EmptyState · 自定义</code>
+              </div>
+              <div className="showcase-frame showcase-frame--empty">
+                <EmptyState
+                  description="发送一条消息开始新的对话"
+                  icon={<span className="showcase-empty-icon">✦</span>}
+                  title="有什么可以帮你？"
+                />
+              </div>
+            </div>
+          </div>
+        </Section>
+
+        <Section
+          id="markdown"
+          title="Markdown"
+          description="基于 Streamdown，支持 GFM 表格、代码块、列表与 CJK；streaming=true 用于流式态。"
+          tag="Markdown 渲染"
+        >
+          <div className="showcase-grid showcase-grid--two">
+            <div className="showcase-cell">
+              <div className="showcase-item-head">
+                <code>streaming = false</code>
+              </div>
+              <div className="showcase-frame showcase-md">
+                <Markdown text={"### 标题\n\n- 支持 **粗体**、`行内代码`\n- 支持 GFM 表格\n\n| 名称 | 值 |\n| --- | --- |\n| status | completed |\n| tools | 2 |\n\n```ts\nconst ok = true;\n```"} />
+              </div>
+            </div>
+            <div className="showcase-cell">
+              <div className="showcase-item-head">
+                <code>streaming = true</code>
+              </div>
+              <div className="showcase-frame showcase-md">
+                <Markdown streaming text={"正在流式输出：这是一段**未完成**的回答，后面还会有更多内容…"} />
+              </div>
+            </div>
+          </div>
+        </Section>
+
+        <Section
+          id="message-primitives"
+          title="Message 基础组件"
+          description="Message / MessageContent / MessageResponse / MessageActions / MessageAction 的组合用法。"
+          tag="ai-elements"
+        >
+          <div className="showcase-frame showcase-stack">
+            <Message from="user">
+              <MessageContent>这是 user 角色的 MessageContent 气泡。</MessageContent>
+            </Message>
+            <Message from="assistant">
+              <MessageContent>
+                <MessageResponse>
+                  {"**MessageResponse** 渲染的 Markdown，支持 `行内代码` 与列表：\n\n1. 第一项\n2. 第二项"}
+                </MessageResponse>
+              </MessageContent>
+              <MessageActions>
+                <MessageAction
+                  label={copied ? "已复制" : "复制"}
+                  onClick={copySample}
+                  tooltip={copied ? "已复制" : "复制内容"}
+                >
+                  {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+                </MessageAction>
+              </MessageActions>
+            </Message>
+          </div>
+        </Section>
+
+        <Section
+          id="tool-primitives"
+          title="Tool 基础组件"
+          description="Tool / ToolHeader / ToolContent / ToolInput / ToolOutput / getStatusBadge；包含全部 7 种 ToolState 徽标，以及成功与错误两种展开态。"
+          tag="ai-elements"
+        >
+          <div className="showcase-badges">
+            {TOOL_STATES.map((state) => (
+              <span className="showcase-badge-item" key={state}>
+                {getStatusBadge(state)}
+                <code>{state}</code>
+              </span>
+            ))}
+          </div>
+          <div className="showcase-stack">
+            <Tool defaultOpen>
+              <ToolHeader state="output-available" title="search" toolName="search" type="dynamic-tool" />
+              <ToolContent>
+                <ToolInput input={{ query: "hibo dialogue" }} />
+                <ToolOutput output={{ hits: 3, preview: "..." }} />
+              </ToolContent>
+            </Tool>
+            <Tool defaultOpen>
+              <ToolHeader state="output-error" title="http_request" toolName="http_request" type="dynamic-tool" />
+              <ToolContent>
+                <ToolInput input={{ url: "https://example.invalid" }} />
+                <ToolOutput errorText="E_NETWORK：连接超时" output={undefined} />
+              </ToolContent>
+            </Tool>
+          </div>
+        </Section>
+
+        <Section
+          id="code-shimmer"
+          title="CodeBlock / Shimmer"
+          description="Shiki 代码高亮（带行号）与流光文本。"
+          tag="ai-elements"
+        >
+          <div className="showcase-stack">
+            <CodeBlock code={CODE_SAMPLE} language="ts" showLineNumbers />
+            <div className="showcase-frame showcase-shimmer">
+              <Shimmer duration={1.8}>正在思考…</Shimmer>
+            </div>
+          </div>
+        </Section>
+      </main>
+
+      {notice ? (
+        <div className="showcase-toast" role="status">
+          <span>{notice}</span>
+          <button aria-label="关闭提示" onClick={() => setNotice("")} type="button">
+            ×
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

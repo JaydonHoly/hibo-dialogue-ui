@@ -4,14 +4,18 @@ import { Message, MessageContent } from "@/components/ai-elements/message";
 import { cn } from "@/lib/utils";
 import {
   FileArchiveIcon,
+  FileAudioIcon,
   FileCode2Icon,
   FileIcon,
+  FileJsonIcon,
   FileSpreadsheetIcon,
   FileTextIcon,
+  FileVideoIcon,
   ImageIcon,
+  PresentationIcon,
   XIcon,
 } from "lucide-react";
-import { attachmentView, type AttachmentKind, type AttachmentView } from "../../core/format.ts";
+import { attachmentView, type AttachmentView } from "../../core/format.ts";
 import type { UserEntry } from "../../core/transcript.ts";
 import { Markdown } from "./Markdown.tsx";
 
@@ -47,20 +51,76 @@ function countVisualLines(element: HTMLElement): number {
   return lines;
 }
 
-function attachmentGlyph(kind: AttachmentKind) {
-  switch (kind) {
-    case "image":
-      return ImageIcon;
+type AttachmentIcon = typeof FileIcon;
+
+function attachmentVisual(view: AttachmentView): {
+  Icon: AttachmentIcon;
+  tone: string;
+  label: string;
+} {
+  const ext = view.extension;
+  const label = ext ? ext.toUpperCase() : "";
+  switch (ext) {
     case "doc":
-      return FileTextIcon;
-    case "sheet":
-      return FileSpreadsheetIcon;
-    case "archive":
-      return FileArchiveIcon;
-    case "code":
-      return FileCode2Icon;
+    case "docx":
+    case "rtf":
+    case "odt":
+      return { Icon: FileTextIcon, tone: "text-blue-600", label };
+    case "xls":
+    case "xlsx":
+    case "xlsm":
+    case "csv":
+    case "ods":
+    case "numbers":
+      return { Icon: FileSpreadsheetIcon, tone: "text-emerald-600", label };
+    case "ppt":
+    case "pptx":
+    case "odp":
+    case "key":
+      return { Icon: PresentationIcon, tone: "text-orange-500", label };
+    case "pdf":
+      return { Icon: FileTextIcon, tone: "text-red-600", label };
+    case "md":
+    case "markdown":
+    case "txt":
+    case "log":
+      return { Icon: FileTextIcon, tone: "text-slate-500", label };
+    case "py":
+    case "pyw":
+      return { Icon: FileCode2Icon, tone: "text-sky-600", label };
+    case "json":
+      return { Icon: FileJsonIcon, tone: "text-amber-600", label };
+    case "zip":
+    case "rar":
+    case "7z":
+    case "tar":
+    case "gz":
+    case "bz2":
+    case "xz":
+      return { Icon: FileArchiveIcon, tone: "text-amber-700", label };
     default:
-      return FileIcon;
+      break;
+  }
+  if (view.kind === "code") {
+    return { Icon: FileCode2Icon, tone: "text-violet-600", label };
+  }
+  switch (view.kind) {
+    case "image":
+      return { Icon: ImageIcon, tone: "text-blue-600", label: label || "IMG" };
+    case "audio":
+      return { Icon: FileAudioIcon, tone: "text-pink-600", label: label || "AUDIO" };
+    case "video":
+      return { Icon: FileVideoIcon, tone: "text-purple-600", label: label || "VIDEO" };
+    case "doc":
+      return { Icon: FileTextIcon, tone: "text-slate-600", label: label || "DOC" };
+    case "sheet":
+      return { Icon: FileSpreadsheetIcon, tone: "text-emerald-600", label: label || "SHEET" };
+    case "slide":
+      return { Icon: PresentationIcon, tone: "text-orange-500", label: label || "PPT" };
+    case "archive":
+      return { Icon: FileArchiveIcon, tone: "text-amber-700", label: label || "ARCHIVE" };
+    default:
+      return { Icon: FileIcon, tone: "text-muted-foreground", label: label || "FILE" };
   }
 }
 
@@ -146,19 +206,19 @@ function UserAttachmentCard({
 
   const showImage = isImage && !failed;
   const canOpen = view.artifact !== null && (!showImage || url !== null);
-  const Glyph = attachmentGlyph(view.kind);
+  const visual = attachmentVisual(view);
+  const Glyph = visual.Icon;
 
   return (
     <button
       className={cn(
-        "group relative overflow-hidden border bg-background transition-all",
-        showImage
-          ? "size-20 rounded-lg hover:shadow-md"
-          : "grid size-11 place-items-center rounded-lg bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground",
+        "group relative flex size-20 flex-col items-center justify-center overflow-hidden rounded-lg border transition-all",
+        showImage ? "bg-background hover:shadow-md" : "bg-muted/40 hover:bg-muted",
         !canOpen && "cursor-default opacity-60",
       )}
       type="button"
       disabled={!canOpen}
+      title={view.name}
       aria-label={showImage ? `查看图片：${view.name}` : `打开附件：${view.name}`}
       onClick={() => {
         if (!view.artifact) return;
@@ -181,7 +241,17 @@ function UserAttachmentCard({
           <span className="block size-full animate-pulse bg-muted" />
         )
       ) : (
-        <Glyph className="size-5" />
+        <span className="flex flex-col items-center gap-1 px-1">
+          <Glyph className={cn("size-7", visual.tone)} />
+          <span
+            className={cn(
+              "max-w-[68px] truncate font-mono text-[10px] font-semibold uppercase tracking-wide",
+              visual.tone,
+            )}
+          >
+            {visual.label}
+          </span>
+        </span>
       )}
     </button>
   );

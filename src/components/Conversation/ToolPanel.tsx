@@ -7,6 +7,7 @@ import {
   type ToolPart,
 } from "@/components/ai-elements/tool";
 import type { ToolEntry } from "../../core/transcript.ts";
+import { ShellTool, isShellTool } from "./ShellTool.tsx";
 
 function toToolPart(tool: ToolEntry): ToolPart {
   const state =
@@ -25,24 +26,32 @@ function toToolPart(tool: ToolEntry): ToolPart {
   };
 }
 
+function GenericTool({ tool }: { tool: ToolEntry }) {
+  const part = toToolPart(tool);
+  return (
+    <Tool>
+      <ToolHeader state={part.state} title={tool.name} toolName={tool.name} type="dynamic-tool" />
+      <ToolContent>
+        <ToolInput input={part.input} />
+        <ToolOutput
+          errorText={"errorText" in part ? part.errorText : undefined}
+          output={"output" in part ? part.output : undefined}
+        />
+      </ToolContent>
+    </Tool>
+  );
+}
+
 export function ToolPanel({ tools }: { tools: ToolEntry[] }) {
   return (
     <div className="space-y-1.5">
-      {tools.map((tool) => {
-        const part = toToolPart(tool);
-        return (
-          <Tool key={tool.callId}>
-            <ToolHeader state={part.state} title={tool.name} toolName={tool.name} type="dynamic-tool" />
-            <ToolContent>
-              <ToolInput input={part.input} />
-              <ToolOutput
-                errorText={"errorText" in part ? part.errorText : undefined}
-                output={"output" in part ? part.output : undefined}
-              />
-            </ToolContent>
-          </Tool>
-        );
-      })}
+      {tools.map((tool) =>
+        isShellTool(tool) ? (
+          <ShellTool key={tool.callId} tool={tool} />
+        ) : (
+          <GenericTool key={tool.callId} tool={tool} />
+        ),
+      )}
     </div>
   );
 }

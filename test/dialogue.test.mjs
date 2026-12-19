@@ -13,6 +13,7 @@ import {
 import {
   attachmentLabel,
   attachmentView,
+  shellCommandOf,
   stripWorkingDirectoryPrefix,
 } from "../src/core/format.ts";
 
@@ -32,11 +33,32 @@ test("format helpers strip working directory context and normalize attachments",
   assert.equal(attachmentLabel({ id: "att_1" }), "att_1");
   assert.deepEqual(
     attachmentView({ name: "photo.png", artifact: "D:\\att\\photo.png" }),
-    { name: "photo.png", artifact: "D:\\att\\photo.png", kind: "image" },
+    {
+      name: "photo.png",
+      artifact: "D:\\att\\photo.png",
+      kind: "image",
+      extension: "png",
+    },
   );
   assert.equal(attachmentView({ name: "main.ts" })?.kind, "code");
   assert.equal(attachmentView({ name: "data.csv" })?.kind, "sheet");
   assert.equal(attachmentView({ name: "bundle.zip" })?.kind, "archive");
+  assert.equal(attachmentView({ name: "方案.docx" })?.kind, "doc");
+  assert.equal(attachmentView({ name: "汇报.pptx" })?.kind, "slide");
+  assert.equal(attachmentView({ name: "脚本.py" })?.extension, "py");
+  assert.equal(attachmentView({ name: "demo.mp4" })?.kind, "video");
+  assert.equal(attachmentView({ name: "voice.mp3" })?.kind, "audio");
+  assert.equal(attachmentView({ name: "noext" })?.extension, null);
+});
+
+test("shellCommandOf extracts the command from shell tool args", () => {
+  assert.equal(shellCommandOf({ command: "dir /a" }), "dir /a");
+  assert.equal(shellCommandOf({ cmd: "npm test" }), "npm test");
+  assert.equal(shellCommandOf({ script: "echo hi" }), "echo hi");
+  assert.equal(shellCommandOf("ls -la"), "ls -la");
+  assert.equal(shellCommandOf({ command: "   " }), null);
+  assert.equal(shellCommandOf({ other: 1 }), null);
+  assert.equal(shellCommandOf(null), null);
 });
 
 test("transcript projection groups tools, streaming text, and terminal states", () => {

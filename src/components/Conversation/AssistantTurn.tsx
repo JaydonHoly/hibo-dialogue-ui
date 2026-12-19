@@ -93,7 +93,7 @@ export function AssistantTurn({ turn }: { turn: TurnEntry }) {
         ) : null}
       </MessageContent>
       {turn.status === "completed" && fullText ? (
-        <MessageActions>
+        <MessageActions className="opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
           <MessageAction
             label={copied ? "已复制" : "复制"}
             onClick={copyText}

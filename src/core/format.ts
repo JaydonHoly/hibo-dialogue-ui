@@ -4,21 +4,36 @@ export function stripWorkingDirectoryPrefix(text: string): string {
   return text.replace(CONTEXT_PREFIX, "");
 }
 
-export type AttachmentKind = "image" | "doc" | "sheet" | "archive" | "code" | "file";
+export type AttachmentKind =
+  | "image"
+  | "doc"
+  | "sheet"
+  | "slide"
+  | "archive"
+  | "code"
+  | "audio"
+  | "video"
+  | "file";
 
 export interface AttachmentView {
   name: string;
   artifact: string | null;
   kind: AttachmentKind;
+  extension: string | null;
 }
 
-const IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "ico"]);
-const SHEET_EXTENSIONS = new Set(["xls", "xlsx", "csv", "ods", "numbers"]);
+const IMAGE_EXTENSIONS = new Set([
+  "png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "ico", "avif", "heic", "tif", "tiff",
+]);
+const AUDIO_EXTENSIONS = new Set(["mp3", "wav", "flac", "aac", "ogg", "m4a", "wma"]);
+const VIDEO_EXTENSIONS = new Set(["mp4", "mov", "avi", "mkv", "webm", "m4v", "wmv", "flv"]);
+const SHEET_EXTENSIONS = new Set(["xls", "xlsx", "xlsm", "csv", "ods", "numbers"]);
+const SLIDE_EXTENSIONS = new Set(["ppt", "pptx", "odp", "key"]);
 const ARCHIVE_EXTENSIONS = new Set(["zip", "rar", "7z", "tar", "gz", "bz2", "xz"]);
 const CODE_EXTENSIONS = new Set([
   "js", "jsx", "ts", "tsx", "json", "html", "htm", "css", "scss", "less", "vue", "svelte",
-  "py", "rb", "go", "rs", "java", "kt", "c", "h", "cpp", "hpp", "cs", "php", "sh", "ps1",
-  "bat", "sql", "yaml", "yml", "toml", "xml",
+  "py", "pyw", "rb", "go", "rs", "java", "kt", "c", "h", "cpp", "hpp", "cs", "php", "sh", "ps1",
+  "bat", "sql", "yaml", "yml", "toml", "xml", "ipynb",
 ]);
 const DOC_EXTENSIONS = new Set(["pdf", "doc", "docx", "txt", "md", "markdown", "rtf", "log", "odt"]);
 
@@ -60,16 +75,41 @@ export function attachmentView(item: unknown): AttachmentView | null {
     IMAGE_EXTENSIONS.has(ext)
   ) {
     kind = "image";
+  } else if (
+    kindHint === "audio" ||
+    mediaType.startsWith("audio/") ||
+    AUDIO_EXTENSIONS.has(ext)
+  ) {
+    kind = "audio";
+  } else if (
+    kindHint === "video" ||
+    mediaType.startsWith("video/") ||
+    VIDEO_EXTENSIONS.has(ext)
+  ) {
+    kind = "video";
   } else if (CODE_EXTENSIONS.has(ext)) {
     kind = "code";
   } else if (SHEET_EXTENSIONS.has(ext)) {
     kind = "sheet";
+  } else if (SLIDE_EXTENSIONS.has(ext)) {
+    kind = "slide";
   } else if (ARCHIVE_EXTENSIONS.has(ext)) {
     kind = "archive";
   } else if (DOC_EXTENSIONS.has(ext)) {
     kind = "doc";
   }
-  return { name, artifact, kind };
+  return { name, artifact, kind, extension: ext || null };
+}
+
+export function shellCommandOf(args: unknown): string | null {
+  if (typeof args === "string") return args.trim() || null;
+  if (!args || typeof args !== "object") return null;
+  const record = args as Record<string, unknown>;
+  for (const key of ["command", "cmd", "script"]) {
+    const value = record[key];
+    if (typeof value === "string" && value.trim()) return value;
+  }
+  return null;
 }
 
 export function attachmentLabel(item: unknown): string | null {

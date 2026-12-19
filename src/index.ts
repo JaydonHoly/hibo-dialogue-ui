@@ -9,6 +9,7 @@ export { ChatHeader } from "./components/Conversation/ChatHeader.tsx";
 export { Conversation } from "./components/Conversation/Conversation.tsx";
 export { EmptyState } from "./components/Conversation/EmptyState.tsx";
 export { Markdown } from "./components/Conversation/Markdown.tsx";
+export { ShellTool } from "./components/Conversation/ShellTool.tsx";
 export { ToolPanel } from "./components/Conversation/ToolPanel.tsx";
 export { Transcript } from "./components/Conversation/Transcript.tsx";
 export { UserMessage } from "./components/Conversation/UserMessage.tsx";
@@ -44,6 +45,7 @@ export {
 export {
   attachmentLabel,
   attachmentView,
+  shellCommandOf,
   stripWorkingDirectoryPrefix,
 } from "./core/format.ts";
 
