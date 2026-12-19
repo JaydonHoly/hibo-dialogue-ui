@@ -1,0 +1,40 @@
+# hibo-dialogue-ui
+
+独立的对话时间轴 React UI SDK。只接收对话事件与转录数据，不依赖 hibo Agent 运行时、服务端 API 或宿主应用状态。
+
+## 包含内容
+
+- `Conversation`：对话时间轴容器，负责滚动、历史分页触发与状态横幅。
+- `Transcript` / `AssistantTurn` / `UserMessage` / `ToolPanel` / `Markdown`：消息与工具时间轴渲染。
+- `EmptyState` / `Banners` / `ChatHeader`：空状态、阻塞横幅与标题。
+- `createTranscript` / `applyTranscriptEvent`：把事件流投影为时间轴条目；组件只消费投影结果。
+- `Message` / `MessageResponse` / `Tool` / `CodeBlock` 等可复用基础组件。
+- 内嵌 HarmonyOS Sans SC（Light / Regular）与主题样式。
+
+## 开发
+
+```sh
+npm install
+npm run dev      # 打开 demo，查看时间轴和状态效果
+npm run typecheck
+npm test
+npm run build    # 输出 dist/index.js、dist/index.d.ts、dist/hibo-dialogue-ui.css
+```
+
+`demo/` 使用模拟事件数据展示完整时间轴，不依赖任何后端服务。
+
+## 作为 SDK 使用
+
+```tsx
+import { Conversation, applyTranscriptEvent, createTranscript } from "hibo-dialogue-ui";
+import "hibo-dialogue-ui/style.css";
+
+const transcript = createTranscript();
+for (const event of events) applyTranscriptEvent(transcript, event);
+```
+
+组件 props 见 `src/components/Conversation/Conversation.tsx`。事件输入类型见 `src/types.ts`。附件预览与打开通过 `loadAttachment` / `onOpenAttachment` 回调由宿主提供，SDK 不发起网络请求。
+
+## 字体与许可
+
+HarmonyOS Sans SC 字体文件位于 `public/fonts/`，许可说明见 `public/fonts/NOTICE.txt`。

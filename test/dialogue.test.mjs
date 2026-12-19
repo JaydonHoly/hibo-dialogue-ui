@@ -1,0 +1,93 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  applyTranscriptEvent,
+  clearStreamingState,
+  createTranscript,
+  getLastBlockedTurn,
+  getTurnBlockedInfo,
+  getTurnBlocks,
+  getTurnTexts,
+  markBlockedTurnRunning,
+} from "../src/core/transcript.ts";
+import {
+  attachmentLabel,
+  attachmentView,
+  stripWorkingDirectoryPrefix,
+} from "../src/core/format.ts";
+
+function event(type, data = {}, options = {}) {
+  return {
+    seq: options.seq ?? null,
+    type,
+    ts: options.ts ?? "2026-12-19T12:00:00.000Z",
+    turn_id: options.turnId ?? data.turn_id ?? null,
+    data,
+  };
+}
+
+test("format helpers strip working directory context and normalize attachments", () => {
+  assert.equal(stripWorkingDirectoryPrefix("[当前工作目录：D:\\work\\app]\n检查"), "检查");
+  assert.equal(attachmentLabel({ name: "notes.txt" }), "notes.txt");
+  assert.equal(attachmentLabel({ id: "att_1" }), "att_1");
+  assert.deepEqual(
+    attachmentView({ name: "photo.png", artifact: "D:\\att\\photo.png" }),
+    { name: "photo.png", artifact: "D:\\att\\photo.png", kind: "image" },
+  );
+  assert.equal(attachmentView({ name: "main.ts" })?.kind, "code");
+  assert.equal(attachmentView({ name: "data.csv" })?.kind, "sheet");
+  assert.equal(attachmentView({ name: "bundle.zip" })?.kind, "archive");
+});
+
+test("transcript projection groups tools, streaming text, and terminal states", () => {
+  const transcript = createTranscript();
+  const events = [
+    event("message.accepted", { message_id: "m1", text: "[当前工作目录：D:\\work]\n检查", attachments: [] }, { seq: 1 }),
+    event("turn.started", { trigger_message_id: "m1" }, { seq: 2, turnId: "t1" }),
+    event("model.committed", { step: 0, text: "" }, { seq: 3, turnId: "t1" }),
+    event("tool.call", { step: 0, call_id: "c1", name: "shell", args: { command: "dir /a" } }, { seq: 4, turnId: "t1" }),
+    event("tool.result", { step: 0, call_id: "c1", ok: true, code: "ok", preview: "empty" }, { seq: 5, turnId: "t1" }),
+    event("model.committed", { step: 1, text: "当前目录是空的" }, { seq: 6, turnId: "t1" }),
+    event("turn.ended", { status: "completed", reason: "complete", text: "当前目录是空的" }, { seq: 7, turnId: "t1" }),
+  ];
+  for (const item of events) applyTranscriptEvent(transcript, item);
+
+  assert.equal(transcript.entries.length, 2);
+  const [user, turn] = transcript.entries;
+  assert.equal(user.kind, "user");
+  assert.equal(user.text, "检查");
+  assert.equal(turn.kind, "turn");
+  assert.equal(turn.status, "completed");
+  assert.equal(turn.tools.length, 1);
+  assert.equal(turn.tools[0].name, "shell");
+  assert.equal(turn.tools[0].state, "ok");
+  assert.deepEqual(getTurnTexts(turn), { texts: ["当前目录是空的"], streaming: false });
+  assert.deepEqual(getTurnBlocks(turn).map((block) => block.kind), ["tools", "text"]);
+});
+
+test("transcript projection handles streaming, blocks, and retry", () => {
+  const transcript = createTranscript();
+  applyTranscriptEvent(transcript, event("message.accepted", { message_id: "m2", text: "BLOCK_ONCE" }));
+  applyTranscriptEvent(transcript, event("turn.started", { trigger_message_id: "m2" }, { turnId: "t2" }));
+  applyTranscriptEvent(transcript, event("model.delta", { turn_id: "t2", step: 1, attempt: 1, text: "你" }));
+  applyTranscriptEvent(transcript, event("model.delta", { turn_id: "t2", step: 1, attempt: 1, text: "好" }));
+  const turn = transcript.entries[1];
+  assert.deepEqual(getTurnTexts(turn), { texts: ["你好"], streaming: true });
+  applyTranscriptEvent(
+    transcript,
+    event("turn.blocked", { turn_id: "t2", code: "rate_limited", message: "稍后重试", retryable: true }),
+  );
+  assert.equal(turn.status, "blocked");
+  assert.deepEqual(getTurnBlockedInfo(transcript), {
+    code: "rate_limited",
+    message: "稍后重试",
+    retryable: true,
+  });
+  assert.equal(markBlockedTurnRunning(transcript), turn);
+  assert.equal(turn.status, "running");
+  assert.equal(getLastBlockedTurn(transcript), null);
+  clearStreamingState(transcript);
+  applyTranscriptEvent(transcript, event("turn.ended", { status: "canceled", reason: "canceled", text: "" }, { turnId: "t2" }));
+  assert.equal(turn.status, "canceled");
+  assert.equal(turn.end?.status, "canceled");
+});
