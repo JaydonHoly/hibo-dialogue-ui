@@ -13,6 +13,8 @@ import { code } from "@streamdown/code";
 import type { ComponentProps, HTMLAttributes } from "react";
 import { memo } from "react";
 import { Streamdown } from "streamdown";
+import { HtmlPreview } from "./html-preview.tsx";
+import { streamdownMermaid } from "./mermaid.ts";
 
 export type MessageRole = "user" | "assistant" | "system";
 
@@ -87,7 +89,7 @@ export const MessageAction = ({
     return (
       <TooltipProvider>
         <Tooltip>
-          <TooltipTrigger>{button}</TooltipTrigger>
+          <TooltipTrigger render={button} />
           <TooltipContent>
             <p>{tooltip}</p>
           </TooltipContent>
@@ -101,7 +103,15 @@ export const MessageAction = ({
 
 export type MessageResponseProps = ComponentProps<typeof Streamdown>;
 
-const streamdownPlugins = { cjk, code };
+const streamdownRenderers = [
+  { language: ["html", "htm"], component: HtmlPreview },
+];
+const streamdownPlugins = {
+  cjk,
+  code,
+  mermaid: streamdownMermaid,
+  renderers: streamdownRenderers,
+};
 const streamdownControls = { code: { copy: true, download: false } } as const;
 
 export const MessageResponse = memo(

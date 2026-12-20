@@ -5,7 +5,7 @@
 ## 包含内容
 
 - `Conversation`：对话时间轴容器，负责滚动、历史分页触发与状态横幅。
-- `Transcript` / `AssistantTurn` / `UserMessage` / `Markdown`：消息与工具时间轴渲染。
+- `Transcript` / `AssistantTurn` / `UserMessage` / `Markdown`：消息与工具时间轴渲染。附件悬停显示“用默认工具打开”（按文件类型展示应用图标）和下载按钮。
 - `ToolPanel` / `ShellTool` / `ToolCall` / `ToolStatus`：自有工具展示基础组件。`ShellTool` 展示 shell 等命令行工具（直接显示 `$ 命令`，输出按终端文本呈现）；`ToolCall` 展示其他工具（中文工具名、参数拆成字段、结果与错误文本化，不展示 JSON）；`ToolPanel` 按工具名自动分流；`ToolStatus` 展示运行状态。
 - `EmptyState` / `Banners` / `ChatHeader`：空状态、阻塞横幅与标题。
 - `createTranscript` / `applyTranscriptEvent`：把事件流投影为时间轴条目；组件只消费投影结果。
@@ -34,7 +34,7 @@ const transcript = createTranscript();
 for (const event of events) applyTranscriptEvent(transcript, event);
 ```
 
-组件 props 见 `src/components/Conversation/Conversation.tsx`。事件输入类型见 `src/types.ts`。附件预览与打开通过 `loadAttachment` / `onOpenAttachment` 回调由宿主提供，SDK 不发起网络请求。
+组件 props 见 `src/components/Conversation/Conversation.tsx`。事件输入类型见 `src/types.ts`。附件预览通过 `loadAttachment` 回调由宿主提供，用默认工具打开通过 `onOpenAttachment(artifact)` 回调由宿主实现；下载提供可选的 `onDownloadAttachment(artifact, name)`，未提供时默认用 `loadAttachment` 返回的 Blob 触发浏览器下载。SDK 不发起网络请求。
 
 ## 字体与许可
 

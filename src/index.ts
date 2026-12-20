@@ -22,9 +22,11 @@ export {
   MessageActions,
   MessageContent,
   MessageResponse,
-} from "./components/ai-elements/message.tsx";
-export { CodeBlock } from "./components/ai-elements/code-block.tsx";
-export { Shimmer } from "./components/ai-elements/shimmer.tsx";
+} from "./components/base/message.tsx";
+export { CodeBlock } from "./components/base/code-block.tsx";
+export { HtmlPreview } from "./components/base/html-preview.tsx";
+export { Shimmer } from "./components/base/shimmer.tsx";
+export type { HtmlPreviewProps } from "./components/base/html-preview.tsx";
 
 export {
   applyTranscriptEvent,
@@ -59,4 +61,4 @@ export type {
   TurnEvent,
   TurnOutcome,
 } from "./types.ts";
-export type { MessageRole } from "./components/ai-elements/message.tsx";
+export type { MessageRole } from "./components/base/message.tsx";

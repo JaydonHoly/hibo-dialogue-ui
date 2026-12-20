@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Message, MessageContent } from "@/components/ai-elements/message";
+import { Message, MessageContent } from "@/components/base/message";
 import { cn } from "@/lib/utils";
 import {
+  DownloadIcon,
   FileArchiveIcon,
   FileAudioIcon,
   FileCode2Icon,
@@ -124,14 +125,111 @@ function attachmentVisual(view: AttachmentView): {
   }
 }
 
+function defaultAppOf(view: AttachmentView): { tone: string; label: string; content: ReactNode } {
+  const ext = view.extension;
+  const glyph = (Icon: AttachmentIcon) => <Icon className="size-3" />;
+  switch (ext) {
+    case "doc":
+    case "docx":
+    case "rtf":
+    case "odt":
+      return { tone: "bg-blue-600", label: "Word", content: <span>W</span> };
+    case "xls":
+    case "xlsx":
+    case "xlsm":
+    case "csv":
+    case "ods":
+    case "numbers":
+      return { tone: "bg-emerald-600", label: "Excel", content: <span>X</span> };
+    case "ppt":
+    case "pptx":
+    case "odp":
+    case "key":
+      return { tone: "bg-orange-500", label: "PowerPoint", content: <span>P</span> };
+    case "pdf":
+      return {
+        tone: "bg-red-600",
+        label: "PDF 阅读器",
+        content: <span className="text-[6px]">PDF</span>,
+      };
+    case "md":
+    case "markdown":
+    case "txt":
+    case "log":
+      return { tone: "bg-slate-500", label: "文本编辑器", content: glyph(FileTextIcon) };
+    case "py":
+    case "pyw":
+      return { tone: "bg-sky-600", label: "Python", content: glyph(FileCode2Icon) };
+    case "json":
+      return { tone: "bg-amber-600", label: "JSON 编辑器", content: glyph(FileJsonIcon) };
+    case "zip":
+    case "rar":
+    case "7z":
+    case "tar":
+    case "gz":
+    case "bz2":
+    case "xz":
+      return { tone: "bg-amber-700", label: "压缩工具", content: glyph(FileArchiveIcon) };
+    default:
+      break;
+  }
+  if (view.kind === "code") {
+    return { tone: "bg-violet-600", label: "代码编辑器", content: glyph(FileCode2Icon) };
+  }
+  switch (view.kind) {
+    case "image":
+      return { tone: "bg-blue-500", label: "图片查看器", content: glyph(ImageIcon) };
+    case "audio":
+      return { tone: "bg-pink-600", label: "音频播放器", content: glyph(FileAudioIcon) };
+    case "video":
+      return { tone: "bg-purple-600", label: "视频播放器", content: glyph(FileVideoIcon) };
+    case "doc":
+      return { tone: "bg-blue-600", label: "文档查看器", content: glyph(FileTextIcon) };
+    case "sheet":
+      return { tone: "bg-emerald-600", label: "表格工具", content: glyph(FileSpreadsheetIcon) };
+    case "slide":
+      return { tone: "bg-orange-500", label: "演示工具", content: glyph(PresentationIcon) };
+    case "archive":
+      return { tone: "bg-amber-700", label: "压缩工具", content: glyph(FileArchiveIcon) };
+    default:
+      return { tone: "bg-slate-500", label: "默认工具", content: glyph(FileIcon) };
+  }
+}
+
+function AppBadge({ view, large = false }: { view: AttachmentView; large?: boolean }) {
+  const app = defaultAppOf(view);
+  return (
+    <span
+      className={cn(
+        "grid place-items-center rounded-md font-bold leading-none text-white shadow-sm",
+        large ? "size-8 text-[10px]" : "size-6 text-[8px]",
+        app.tone,
+      )}
+    >
+      {app.content}
+    </span>
+  );
+}
+
+function appOpenLabel(view: AttachmentView): string {
+  const label = defaultAppOf(view).label;
+  return label === "默认工具" ? "用默认工具打开" : `用 ${label} 打开`;
+}
+
 function ImageLightbox({
   src,
   name,
+  view,
   onClose,
+  onDownload,
+  onOpenFile,
 }: {
   src: string;
   name: string;
+  view: AttachmentView;
   onClose: () => void;
+  onDownload: () => void;
+  onOpenFile?: () => void;
 }) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -149,14 +247,39 @@ function ImageLightbox({
       aria-label={name}
       onClick={onClose}
     >
-      <button
-        className="absolute top-4 right-4 grid size-8 place-items-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
-        type="button"
-        aria-label="关闭图片预览"
-        onClick={onClose}
+      <div
+        className="absolute top-4 right-4 flex items-center gap-2"
+        onClick={(event) => event.stopPropagation()}
       >
-        <XIcon className="size-4" />
-      </button>
+        {onOpenFile ? (
+          <button
+            className="rounded-lg transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+            type="button"
+            title={appOpenLabel(view)}
+            aria-label={`${appOpenLabel(view)}：${name}`}
+            onClick={onOpenFile}
+          >
+            <AppBadge large view={view} />
+          </button>
+        ) : null}
+        <button
+          className="grid size-8 place-items-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
+          type="button"
+          title="下载"
+          aria-label={`下载：${name}`}
+          onClick={onDownload}
+        >
+          <DownloadIcon className="size-4" />
+        </button>
+        <button
+          className="grid size-8 place-items-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
+          type="button"
+          aria-label="关闭图片预览"
+          onClick={onClose}
+        >
+          <XIcon className="size-4" />
+        </button>
+      </div>
       <img
         className="max-h-[86vh] max-w-[92vw] cursor-default rounded-lg object-contain shadow-2xl"
         src={src}
@@ -173,16 +296,19 @@ function UserAttachmentCard({
   loadAttachment,
   onOpenImage,
   onOpenFile,
+  onDownload,
 }: {
   view: AttachmentView;
   loadAttachment: (artifact: string) => Promise<Blob>;
-  onOpenImage: (url: string, name: string) => void;
+  onOpenImage: (url: string, view: AttachmentView) => void;
   onOpenFile: (artifact: string) => void;
+  onDownload: () => void;
 }) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const isImage = view.kind === "image";
   const directSource = view.preview;
+  const artifact = view.artifact;
 
   useEffect(() => {
     setUrl(null);
@@ -192,10 +318,10 @@ function UserAttachmentCard({
       setUrl(directSource);
       return;
     }
-    if (!view.artifact) return;
+    if (!artifact) return;
     let cancelled = false;
     let objectUrl: string | null = null;
-    void loadAttachment(view.artifact)
+    void loadAttachment(artifact)
       .then((blob) => {
         if (cancelled) return;
         objectUrl = URL.createObjectURL(blob);
@@ -208,68 +334,105 @@ function UserAttachmentCard({
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [isImage, directSource, view.artifact, loadAttachment]);
+  }, [isImage, directSource, artifact, loadAttachment]);
 
-  const hasSource = isImage && (directSource !== null || view.artifact !== null);
+  const hasSource = isImage && (directSource !== null || artifact !== null);
   const showImage = hasSource && !failed;
-  const canOpen = showImage ? url !== null : view.artifact !== null;
+  const canOpen = showImage ? url !== null : artifact !== null;
+  const canDownload = artifact !== null || directSource !== null;
   const visual = attachmentVisual(view);
   const Glyph = visual.Icon;
 
   return (
-    <button
-      className={cn(
-        "group relative flex size-20 flex-col items-center justify-center overflow-hidden rounded-lg border transition-all",
-        showImage ? "bg-background hover:shadow-md" : "bg-muted/40 hover:bg-muted",
-        !canOpen && "cursor-default opacity-60",
-      )}
-      type="button"
-      disabled={!canOpen}
-      title={view.name}
-      aria-label={showImage ? `查看图片：${view.name}` : `打开附件：${view.name}`}
-      onClick={() => {
-        if (showImage) {
-          if (url) onOpenImage(url, view.name);
-          return;
-        }
-        if (view.artifact) onOpenFile(view.artifact);
-      }}
-    >
-      {showImage ? (
-        url ? (
-          <img
-            className="size-full object-cover"
-            src={url}
-            alt={view.name}
-            onError={() => setFailed(true)}
-          />
+    <div className="group relative size-20">
+      <button
+        className={cn(
+          "flex size-full flex-col items-center justify-center overflow-hidden rounded-lg border transition-all",
+          showImage ? "bg-background hover:shadow-md" : "bg-muted/40 hover:bg-muted",
+          !canOpen && "cursor-default opacity-60",
+        )}
+        type="button"
+        disabled={!canOpen}
+        title={view.name}
+        aria-label={showImage ? `查看图片：${view.name}` : `打开附件：${view.name}`}
+        onClick={() => {
+          if (showImage) {
+            if (url) onOpenImage(url, view);
+            return;
+          }
+          if (artifact) onOpenFile(artifact);
+        }}
+      >
+        {showImage ? (
+          url ? (
+            <img
+              className="size-full object-cover"
+              src={url}
+              alt={view.name}
+              onError={() => setFailed(true)}
+            />
+          ) : (
+            <span className="block size-full animate-pulse bg-muted" />
+          )
         ) : (
-          <span className="block size-full animate-pulse bg-muted" />
-        )
-      ) : (
-        <span className="flex flex-col items-center gap-1 px-1">
-          <Glyph className={cn("size-7", visual.tone)} />
-          <span
-            className={cn(
-              "max-w-[68px] truncate font-mono text-[10px] font-semibold uppercase tracking-wide",
-              visual.tone,
-            )}
-          >
-            {visual.label}
+          <span className="flex flex-col items-center gap-1 px-1">
+            <Glyph className={cn("size-7", visual.tone)} />
+            <span
+              className={cn(
+                "max-w-[68px] truncate font-mono text-[10px] font-semibold uppercase tracking-wide",
+                visual.tone,
+              )}
+            >
+              {visual.label}
+            </span>
           </span>
-        </span>
-      )}
-    </button>
+        )}
+      </button>
+      {artifact !== null || canDownload ? (
+        <div className="pointer-events-none absolute right-1 bottom-1 z-10 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
+          {artifact ? (
+            <button
+              className="pointer-events-auto rounded-md transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
+              type="button"
+              title={appOpenLabel(view)}
+              aria-label={`${appOpenLabel(view)}：${view.name}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpenFile(artifact);
+              }}
+            >
+              <AppBadge view={view} />
+            </button>
+          ) : null}
+          {canDownload ? (
+            <button
+              className="pointer-events-auto grid size-6 place-items-center rounded-md border border-border/70 bg-background/90 text-muted-foreground shadow-sm backdrop-blur transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              type="button"
+              title="下载"
+              aria-label={`下载：${view.name}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                onDownload();
+              }}
+            >
+              <DownloadIcon className="size-3" />
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
 export function UserMessage({
   entry,
   onOpenAttachment,
+  onDownloadAttachment,
   loadAttachment,
 }: {
   entry: UserEntry;
   onOpenAttachment: (artifact: string) => void;
+  onDownloadAttachment?: (artifact: string, name: string) => void;
   loadAttachment: (artifact: string) => Promise<Blob>;
 }) {
   const text = trimEdgeNewlines(entry.text);
@@ -277,7 +440,11 @@ export function UserMessage({
     .map((item) => attachmentView(item))
     .filter((item): item is AttachmentView => item !== null);
   const [expanded, setExpanded] = useState(false);
-  const [lightbox, setLightbox] = useState<{ src: string; name: string } | null>(null);
+  const [lightbox, setLightbox] = useState<{
+    src: string;
+    name: string;
+    view: AttachmentView;
+  } | null>(null);
   const [layout, setLayout] = useState({ collapsible: false, height: 0 });
   const contentRef = useRef<HTMLDivElement | null>(null);
 
@@ -304,9 +471,42 @@ export function UserMessage({
     setExpanded(false);
   }, [entry.messageId]);
 
+  async function downloadAttachment(view: AttachmentView) {
+    if (view.artifact && onDownloadAttachment) {
+      onDownloadAttachment(view.artifact, view.name);
+      return;
+    }
+    try {
+      let href: string;
+      let revoke = false;
+      if (view.artifact) {
+        const blob = await loadAttachment(view.artifact);
+        href = URL.createObjectURL(blob);
+        revoke = true;
+      } else if (view.preview) {
+        href = view.preview;
+      } else {
+        return;
+      }
+      const anchor = document.createElement("a");
+      anchor.href = href;
+      anchor.download = view.name;
+      anchor.rel = "noopener";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      if (revoke) {
+        window.setTimeout(() => URL.revokeObjectURL(href), 1500);
+      }
+    } catch {
+      // 忽略宿主不可用或附件读取失败时的下载异常
+    }
+  }
+
   if (!text && attachments.length === 0) return null;
 
   const collapsed = layout.collapsible && !expanded;
+  const lightboxArtifact = lightbox?.view.artifact ?? null;
 
   return (
     <Message className="gap-2" from="user">
@@ -317,8 +517,11 @@ export function UserMessage({
               key={`${index}-${view.name}`}
               view={view}
               loadAttachment={loadAttachment}
-              onOpenImage={(src, name) => setLightbox({ src, name })}
+              onOpenImage={(src, cardView) =>
+                setLightbox({ src, name: cardView.name, view: cardView })
+              }
               onOpenFile={onOpenAttachment}
+              onDownload={() => void downloadAttachment(view)}
             />
           ))}
         </div>
@@ -366,7 +569,12 @@ export function UserMessage({
         <ImageLightbox
           src={lightbox.src}
           name={lightbox.name}
+          view={lightbox.view}
           onClose={() => setLightbox(null)}
+          onDownload={() => void downloadAttachment(lightbox.view)}
+          onOpenFile={
+            lightboxArtifact ? () => onOpenAttachment(lightboxArtifact) : undefined
+          }
         />
       ) : null}
     </Message>

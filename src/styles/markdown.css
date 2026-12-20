@@ -134,3 +134,64 @@
   min-height: 0;
   padding: 0 12px 14px;
 }
+
+/* Mermaid diagrams: same compact shell, actions appear on hover. */
+[data-streamdown="mermaid-block"] {
+  position: relative;
+  margin: 12px 0;
+  padding: 0;
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--primary) 5%, var(--background)) 0%,
+    var(--background) 50%,
+    color-mix(in oklab, var(--chart-5) 8%, var(--background)) 100%
+  );
+}
+
+[data-streamdown="mermaid-block"] > div:first-child {
+  height: auto;
+  padding: 8px 12px 4px;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+[data-streamdown="mermaid-block"] > div:first-child > span {
+  margin-left: 0;
+}
+
+[data-streamdown="mermaid-block"] > div:last-child {
+  padding: 6px 12px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+[data-streamdown="mermaid-block-actions"] {
+  padding: 0;
+  gap: 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+[data-streamdown="mermaid-block"]:hover [data-streamdown="mermaid-block-actions"],
+[data-streamdown="mermaid-block"]:focus-within [data-streamdown="mermaid-block-actions"] {
+  opacity: 1;
+}
+
+[data-streamdown="mermaid-block"] [data-streamdown="mermaid"] > div > div:first-child:has(> button) {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+[data-streamdown="mermaid-block"]:hover [data-streamdown="mermaid"] > div > div:first-child:has(> button),
+[data-streamdown="mermaid-block"]:focus-within [data-streamdown="mermaid"] > div > div:first-child:has(> button) {
+  opacity: 1;
+}

@@ -618,7 +618,7 @@ export function App() {
         <Section
           id="user-message"
           title="UserMessage"
-          description="普通消息、超过三行的自动折叠、以及统一的附件卡片。图片附件直接显示缩略图并支持灯箱（优先使用 preview/url，否则通过 loadAttachment 加载）；文件附件按扩展名显示对应图标与扩展名标签，点击触发 onOpenAttachment。"
+          description="普通消息、超过三行的自动折叠、以及统一的附件卡片。图片附件直接显示缩略图并支持灯箱（优先使用 preview/url，否则通过 loadAttachment 加载）；文件附件按扩展名显示图标与扩展名标签。鼠标悬停附件会显示“用默认工具打开”（按文件类型展示对应应用图标）和下载按钮。"
           tag="用户消息"
         >
           <div className="showcase-stack">
@@ -768,7 +768,7 @@ export function App() {
         <Section
           id="markdown"
           title="Markdown"
-          description="基于 Streamdown，支持 GFM 表格、代码块、列表与 CJK；streaming=true 用于流式态。"
+          description="基于 Streamdown，支持 GFM 表格、代码块、列表、CJK、Mermaid 图表与经净化的原始 HTML；```html 代码块在沙箱 iframe 中按浏览器方式渲染；streaming=true 用于流式态。"
           tag="Markdown 渲染"
         >
           <div className="showcase-grid showcase-grid--two">
@@ -788,6 +788,33 @@ export function App() {
                 <Markdown streaming text={"正在流式输出：这是一段**未完成**的回答，后面还会有更多内容…"} />
               </div>
             </div>
+            <div className="showcase-cell">
+              <div className="showcase-item-head">
+                <code>mermaid</code>
+                <span>流程图</span>
+              </div>
+              <div className="showcase-frame showcase-md">
+                <Markdown text={"```mermaid\nflowchart LR\n  A[用户消息] --> B[读取文件] --> C[生成回答]\n```"} />
+              </div>
+            </div>
+            <div className="showcase-cell">
+              <div className="showcase-item-head">
+                <code>```html</code>
+                <span>沙箱 iframe 浏览器式渲染</span>
+              </div>
+              <div className="showcase-frame showcase-md">
+                <Markdown text={'```html\n<div style="font-family: sans-serif; padding: 16px; border-radius: 12px; background: linear-gradient(135deg, #eef4ff, #f6f0ff); color: #1d3b7a;">\n  <h3 style="margin: 0 0 8px; font-size: 16px;">浏览器式预览</h3>\n  <p style="margin: 0 0 10px; color: #475569; font-size: 13px;">这段 HTML 在沙箱 iframe 中渲染，内联样式与脚本都能生效。</p>\n  <button onclick="this.textContent = \'已点击\'" style="padding: 6px 12px; border: 0; border-radius: 8px; background: #4176e6; color: #fff; font-size: 12px; cursor: pointer;">点我试试</button>\n</div>\n```'} />
+              </div>
+            </div>
+            <div className="showcase-cell">
+              <div className="showcase-item-head">
+                <code>raw HTML（净化）</code>
+                <span>rehype-raw 渲染，脚本/iframe/style 等会被过滤</span>
+              </div>
+              <div className="showcase-frame showcase-md">
+                <Markdown text={'<p>原始 HTML：支持 <strong>加粗</strong>、<a href="https://example.com">链接</a>、<kbd>Ctrl</kbd> 等安全标签。</p><details><summary>展开更多</summary><p><code>script</code>、<code>iframe</code>、<code>style</code> 会被过滤。</p></details>'} />
+              </div>
+            </div>
           </div>
         </Section>
 
@@ -795,7 +822,7 @@ export function App() {
           id="message-primitives"
           title="Message 基础组件"
           description="Message / MessageContent / MessageResponse / MessageActions / MessageAction 的组合用法；操作按钮与助手回复一致，悬停或聚焦时显示。"
-          tag="ai-elements"
+          tag="基础组件"
         >
           <div className="showcase-frame showcase-stack">
             <Message from="user">
@@ -837,7 +864,7 @@ export function App() {
           id="code-shimmer"
           title="CodeBlock / Shimmer"
           description="Shiki 代码高亮（带行号）与流光文本。"
-          tag="ai-elements"
+          tag="基础组件"
         >
           <div className="showcase-stack">
             <CodeBlock code={CODE_SAMPLE} language="ts" showLineNumbers />

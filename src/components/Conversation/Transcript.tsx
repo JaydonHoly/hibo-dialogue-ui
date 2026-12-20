@@ -32,12 +32,14 @@ export function Transcript({
   loading,
   loadingOlder,
   onOpenAttachment,
+  onDownloadAttachment,
   loadAttachment,
 }: {
   transcript: TranscriptModel;
   loading: boolean;
   loadingOlder: boolean;
   onOpenAttachment: (artifact: string) => void;
+  onDownloadAttachment?: (artifact: string, name: string) => void;
   loadAttachment: (artifact: string) => Promise<Blob>;
 }) {
   if (loading) return <TranscriptSkeleton />;
@@ -56,6 +58,7 @@ export function Transcript({
             key={`u-${entry.messageId}`}
             entry={entry}
             onOpenAttachment={onOpenAttachment}
+            onDownloadAttachment={onDownloadAttachment}
             loadAttachment={loadAttachment}
           />
         ) : (

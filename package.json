@@ -39,6 +39,7 @@
     "@base-ui/react": "^1.9.0",
     "@streamdown/cjk": "^1.0.7",
     "@streamdown/code": "^2.0.1",
+    "@streamdown/mermaid": "^1.0.6",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.94.0",

@@ -4,8 +4,8 @@ import {
   MessageAction,
   MessageActions,
   MessageContent,
-} from "@/components/ai-elements/message";
-import { Shimmer } from "@/components/ai-elements/shimmer";
+} from "@/components/base/message";
+import { Shimmer } from "@/components/base/shimmer";
 import { Spinner } from "@/components/ui/spinner";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { getTurnBlocks, type TurnEntry } from "../../core/transcript.ts";

@@ -20,6 +20,7 @@ export function Conversation({
   onResume,
   onLoadOlder,
   onOpenAttachment,
+  onDownloadAttachment,
   loadAttachment,
 }: {
   contextKey: string;
@@ -36,6 +37,7 @@ export function Conversation({
   onResume: () => void;
   onLoadOlder: () => void;
   onOpenAttachment: (artifact: string) => void;
+  onDownloadAttachment?: (artifact: string, name: string) => void;
   loadAttachment: (artifact: string) => Promise<Blob>;
 }) {
   const scrollRef = useRef<HTMLElement | null>(null);
@@ -117,6 +119,7 @@ export function Conversation({
             loading={loading}
             loadingOlder={loadingOlder}
             onOpenAttachment={onOpenAttachment}
+            onDownloadAttachment={onDownloadAttachment}
             loadAttachment={loadAttachment}
           />
         </div>
