@@ -9,6 +9,7 @@ export { ChatHeader } from "./components/Conversation/ChatHeader.tsx";
 export { Conversation } from "./components/Conversation/Conversation.tsx";
 export { EmptyState } from "./components/Conversation/EmptyState.tsx";
 export { Markdown } from "./components/Conversation/Markdown.tsx";
+export { ThinkingBlock } from "./components/Conversation/ThinkingBlock.tsx";
 export { ShellTool } from "./components/tools/ShellTool.tsx";
 export { ToolCall } from "./components/tools/ToolCall.tsx";
 export { ToolPanel } from "./components/tools/ToolPanel.tsx";

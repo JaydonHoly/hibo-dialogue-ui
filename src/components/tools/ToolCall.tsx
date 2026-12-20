@@ -264,7 +264,7 @@ export function ToolCall({
             </div>
           ) : null}
           {tool.state === "ok" ? (
-            <div className="rounded-md bg-muted/50 px-2.5 py-2">
+            <div className="animate-in fade-in-0 rounded-md bg-muted/50 px-2.5 py-2 duration-200">
               {result.kind === "empty" ? (
                 <span className="text-muted-foreground/70">（无输出）</span>
               ) : result.kind === "value" ? (
@@ -277,7 +277,7 @@ export function ToolCall({
             </div>
           ) : null}
           {tool.state === "fail" ? (
-            <div className="space-y-1 rounded-md bg-destructive/10 px-2.5 py-2 text-destructive">
+            <div className="animate-in fade-in-0 space-y-1 rounded-md bg-destructive/10 px-2.5 py-2 text-destructive duration-200">
               {result.kind === "empty" ? (
                 <div>执行失败</div>
               ) : result.kind === "value" ? (

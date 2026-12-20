@@ -10,6 +10,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { getTurnBlocks, type TurnEntry } from "../../core/transcript.ts";
 import { Markdown } from "./Markdown.tsx";
+import { ThinkingBlock } from "./ThinkingBlock.tsx";
 import { ToolPanel } from "@/components/tools/ToolPanel";
 
 function formatElapsed(milliseconds: number): string {
@@ -66,15 +67,28 @@ export function AssistantTurn({ turn }: { turn: TurnEntry }) {
   return (
     <Message className="gap-2" from="assistant">
       <MessageContent className="w-full max-w-full gap-3">
-        {blocks.map((block) =>
-          block.kind === "text" ? (
-            <div className="text-[14px] font-normal leading-[1.65] tracking-[0.003em]" key={`text-${block.step}`}>
-              <Markdown text={block.text} streaming={block.streaming} />
-            </div>
-          ) : (
-            <ToolPanel key={`tools-${block.step}`} tools={block.tools} />
-          ),
-        )}
+        {blocks.map((block) => {
+          if (block.kind === "thinking") {
+            return (
+              <ThinkingBlock
+                key={`thinking-${block.step}`}
+                text={block.text}
+                streaming={block.streaming}
+              />
+            );
+          }
+          if (block.kind === "text") {
+            return (
+              <div
+                className="text-[14px] font-normal leading-[1.65] tracking-[0.003em]"
+                key={`text-${block.step}`}
+              >
+                <Markdown text={block.text} streaming={block.streaming} />
+              </div>
+            );
+          }
+          return <ToolPanel key={`tools-${block.step}`} tools={block.tools} />;
+        })}
         {turn.status === "running" ? <TurnRunningStatus startedAt={turn.startedAt} /> : null}
         {turn.status === "blocked" ? (
           <div className="flex items-center gap-1.5 text-xs text-amber-700">

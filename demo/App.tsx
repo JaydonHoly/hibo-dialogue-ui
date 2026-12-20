@@ -128,27 +128,39 @@ const DEMO_EVENTS: TurnEvent[] = [
   },
   {
     seq: 10,
+    type: "model.delta",
+    ts: liveTs(2_800),
+    turn_id: "t2",
+    data: {
+      turn_id: "t2",
+      step: 0,
+      attempt: 1,
+      reasoning: "先查看 src/main.tsx 的入口内容，再决定是否运行测试。",
+    },
+  },
+  {
+    seq: 11,
     type: "model.committed",
     ts: liveTs(2_500),
     turn_id: "t2",
     data: { step: 0, finish: "tool_calls", text: "我先读取文件。", tool_calls: [] },
   },
   {
-    seq: 11,
+    seq: 12,
     type: "tool.call",
     ts: liveTs(2_000),
     turn_id: "t2",
     data: { step: 0, call_id: "c2", name: "shell", args: { command: "npm test" } },
   },
   {
-    seq: 12,
+    seq: 13,
     type: "model.delta",
     ts: liveTs(800),
     turn_id: "t2",
     data: { turn_id: "t2", step: 1, attempt: 1, text: "正在整理文件内容" },
   },
   {
-    seq: 13,
+    seq: 14,
     type: "model.delta",
     ts: liveTs(300),
     turn_id: "t2",
@@ -392,7 +404,28 @@ export function App() {
         },
       ],
       texts: { "0": "先跑一下测试。" },
+      reasonings: { "0": "先运行测试确认当前状态。" },
       streaming: { step: 1, attempt: 1, text: "测试已通过，正在整理结论…" },
+      streamingReasoning: null,
+      blocked: null,
+      end: null,
+    };
+
+    const thinking: TurnEntry = {
+      kind: "turn",
+      turnId: "show-thinking",
+      triggerMessageId: null,
+      startedAt: new Date(Date.now() - 9_000).toISOString(),
+      status: "running",
+      tools: [],
+      texts: {},
+      reasonings: {},
+      streaming: null,
+      streamingReasoning: {
+        step: 0,
+        attempt: 1,
+        text: "用户想了解这个项目的功能。\n我先梳理事件投影、消息组件和工具面板的关系，再组织成清晰的回答…",
+      },
       blocked: null,
       end: null,
     };
@@ -405,7 +438,9 @@ export function App() {
       status: "blocked",
       tools: [],
       texts: { "0": "准备调用模型…" },
+      reasonings: {},
       streaming: null,
+      streamingReasoning: null,
       blocked: { code: "rate_limited", message: "模型服务限流，请稍后重试", retryable: true },
       end: null,
     };
@@ -418,7 +453,9 @@ export function App() {
       status: "canceled",
       tools: [],
       texts: { "0": "已开始生成回答。" },
+      reasonings: {},
       streaming: null,
+      streamingReasoning: null,
       blocked: null,
       end: {
         status: "canceled",
@@ -437,7 +474,9 @@ export function App() {
       status: "failed",
       tools: [],
       texts: {},
+      reasonings: {},
       streaming: null,
+      streamingReasoning: null,
       blocked: null,
       end: {
         status: "failed",
@@ -480,7 +519,12 @@ export function App() {
         "1": "目录已经检查完了。",
         "2": "当前工作目录是空的。\n\n```ts\nconst answer = 42;\n```\n\n| 项目 | 结果 |\n| --- | --- |\n| 文件数 | 0 |\n| 大小 | 0 B |",
       },
+      reasonings: {
+        "1": "目录检查已经完成，先给出简要结论。",
+        "2": "再用表格和代码块把结果整理得更清楚。",
+      },
       streaming: null,
+      streamingReasoning: null,
       blocked: null,
       end: {
         status: "completed",
@@ -491,7 +535,7 @@ export function App() {
       },
     };
 
-    return { running, blocked, canceled, failed, completed };
+    return { thinking, running, blocked, canceled, failed, completed };
   }, []);
 
   async function copySample() {
@@ -673,12 +717,13 @@ export function App() {
         <Section
           id="assistant-turn"
           title="AssistantTurn"
-          description="running 计时与流式文本、blocked、canceled、failed、completed（含工具调用、Markdown 与复制按钮）五种状态。"
+          description="覆盖思考中（流式 reasoning）、思考过程、running 计时与流式文本、blocked、canceled、failed、completed（含工具调用、Markdown 与复制按钮）等状态。"
           tag="助手回合"
         >
           <div className="showcase-stack">
             {(
               [
+                ["thinking", turns.thinking],
                 ["running", turns.running],
                 ["blocked", turns.blocked],
                 ["canceled", turns.canceled],

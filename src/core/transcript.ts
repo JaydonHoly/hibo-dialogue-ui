@@ -28,7 +28,9 @@ export interface TurnEntry {
   status: "running" | "blocked" | "completed" | "canceled" | "failed" | "idle";
   tools: ToolEntry[];
   texts: Record<string, string>;
+  reasonings: Record<string, string>;
   streaming: { step: number; attempt: number; text: string } | null;
+  streamingReasoning: { step: number; attempt: number; text: string } | null;
   blocked: BlockedInfo | null;
   end: TurnEnd | null;
 }
@@ -73,7 +75,9 @@ function ensureTurn(
       status: "running",
       tools: [],
       texts: {},
+      reasonings: {},
       streaming: null,
+      streamingReasoning: null,
       blocked: null,
       end: null,
     };
@@ -183,10 +187,20 @@ export function applyTranscriptEvent(transcript: Transcript, event: TurnEvent): 
       if (!turnId) return;
       const turn = ensureTurn(transcript, turnId, event.ts ?? null);
       markTurnActive(turn);
-      const step = Number(data.step);
-      const key = Number.isFinite(step) ? String(step) : "0";
+      const rawStep = Number(data.step);
+      const step = Number.isFinite(rawStep) ? rawStep : 0;
+      const key = String(step);
       const text = typeof data.text === "string" ? data.text : "";
       if (text) turn.texts[key] = text;
+      if (typeof data.reasoning === "string" && data.reasoning) {
+        turn.reasonings[key] = data.reasoning;
+      }
+      if (turn.streamingReasoning && turn.streamingReasoning.step === step) {
+        if (turn.streamingReasoning.text && !turn.reasonings[key]) {
+          turn.reasonings[key] = turn.streamingReasoning.text;
+        }
+        turn.streamingReasoning = null;
+      }
       turn.streaming = null;
       return;
     }
@@ -199,11 +213,25 @@ export function applyTranscriptEvent(transcript: Transcript, event: TurnEvent): 
       const step = Number(data.step ?? 0);
       const attempt = Number(data.attempt ?? 1);
       const piece = typeof data.text === "string" ? data.text : "";
-      if (!piece) return;
-      if (turn.streaming && turn.streaming.step === step && turn.streaming.attempt === attempt) {
-        turn.streaming.text += piece;
-      } else {
-        turn.streaming = { step, attempt, text: piece };
+      const reasoningPiece = typeof data.reasoning === "string" ? data.reasoning : "";
+      if (!piece && !reasoningPiece) return;
+      if (reasoningPiece) {
+        if (
+          turn.streamingReasoning &&
+          turn.streamingReasoning.step === step &&
+          turn.streamingReasoning.attempt === attempt
+        ) {
+          turn.streamingReasoning.text += reasoningPiece;
+        } else {
+          turn.streamingReasoning = { step, attempt, text: reasoningPiece };
+        }
+      }
+      if (piece) {
+        if (turn.streaming && turn.streaming.step === step && turn.streaming.attempt === attempt) {
+          turn.streaming.text += piece;
+        } else {
+          turn.streaming = { step, attempt, text: piece };
+        }
       }
       return;
     }
@@ -234,6 +262,7 @@ export function applyTranscriptEvent(transcript: Transcript, event: TurnEvent): 
         retryable: data.retryable !== false,
       };
       turn.streaming = null;
+      turn.streamingReasoning = null;
       return;
     }
     case "turn.ended": {
@@ -250,6 +279,13 @@ export function applyTranscriptEvent(transcript: Transcript, event: TurnEvent): 
         message: typeof data.message === "string" ? data.message : null,
         text: typeof data.text === "string" ? data.text : "",
       };
+      if (turn.streamingReasoning) {
+        const reasoningKey = String(turn.streamingReasoning.step);
+        if (turn.streamingReasoning.text && !turn.reasonings[reasoningKey]) {
+          turn.reasonings[reasoningKey] = turn.streamingReasoning.text;
+        }
+        turn.streamingReasoning = null;
+      }
       turn.blocked = null;
       turn.streaming = null;
       return;
@@ -279,6 +315,7 @@ export function getTurnTexts(turn: TurnEntry): { texts: string[]; streaming: boo
 }
 
 export type TurnBlock =
+  | { kind: "thinking"; step: number; text: string; streaming: boolean }
   | { kind: "text"; step: number; text: string; streaming: boolean }
   | { kind: "tools"; step: number; tools: ToolEntry[] };
 
@@ -287,6 +324,11 @@ export function getTurnBlocks(turn: TurnEntry): TurnBlock[] {
   for (const [key, value] of Object.entries(turn.texts)) {
     const step = Number(key);
     if (Number.isFinite(step) && value) textByStep.set(step, value);
+  }
+  const reasoningByStep = new Map<number, string>();
+  for (const [key, value] of Object.entries(turn.reasonings)) {
+    const step = Number(key);
+    if (Number.isFinite(step) && value) reasoningByStep.set(step, value);
   }
   const toolsByStep = new Map<number, ToolEntry[]>();
   for (const tool of turn.tools) {
@@ -323,14 +365,30 @@ export function getTurnBlocks(turn: TurnEntry): TurnBlock[] {
     turn.end?.text
   ) {
     const nextStep =
-      Math.max(0, ...textByStep.keys(), ...toolsByStep.keys()) + 1;
+      Math.max(0, ...textByStep.keys(), ...toolsByStep.keys(), ...reasoningByStep.keys()) + 1;
     textByStep.set(nextStep, turn.end.text);
   }
-  const steps = [...new Set([...textByStep.keys(), ...toolsByStep.keys()])].sort(
-    (left, right) => left - right,
-  );
+  const streamingReasoningText = turn.streamingReasoning?.text ?? "";
+  let streamingReasoningKey: number | null = null;
+  if (streamingReasoningText) {
+    const step = turn.streamingReasoning?.step ?? 0;
+    reasoningByStep.set(step, streamingReasoningText);
+    streamingReasoningKey = step;
+  }
+  const steps = [
+    ...new Set([...reasoningByStep.keys(), ...textByStep.keys(), ...toolsByStep.keys()]),
+  ].sort((left, right) => left - right);
   const blocks: TurnBlock[] = [];
   for (const step of steps) {
+    const reasoning = reasoningByStep.get(step);
+    if (reasoning) {
+      blocks.push({
+        kind: "thinking",
+        step,
+        text: reasoning,
+        streaming: streamingReasoningKey !== null && step === streamingReasoningKey,
+      });
+    }
     const text = textByStep.get(step);
     if (text) {
       blocks.push({
@@ -385,6 +443,9 @@ export function markBlockedTurnRunning(
 
 export function clearStreamingState(transcript: Transcript): void {
   for (const entry of transcript.entries) {
-    if (entry.kind === "turn" && !entry.end) entry.streaming = null;
+    if (entry.kind === "turn" && !entry.end) {
+      entry.streaming = null;
+      entry.streamingReasoning = null;
+    }
   }
 }

@@ -118,3 +118,27 @@ test("transcript projection handles streaming, blocks, and retry", () => {
   assert.equal(turn.status, "canceled");
   assert.equal(turn.end?.status, "canceled");
 });
+
+test("transcript projection keeps reasoning separate from answer text", () => {
+  const transcript = createTranscript();
+  applyTranscriptEvent(transcript, event("message.accepted", { message_id: "m3", text: "hi" }));
+  applyTranscriptEvent(transcript, event("turn.started", { trigger_message_id: "m3" }, { turnId: "t3" }));
+  applyTranscriptEvent(transcript, event("model.delta", { turn_id: "t3", step: 0, attempt: 1, reasoning: "先" }));
+  applyTranscriptEvent(transcript, event("model.delta", { turn_id: "t3", step: 0, attempt: 1, reasoning: "想一想" }));
+  const turn = transcript.entries[1];
+  assert.equal(turn.streamingReasoning?.text, "先想一想");
+  assert.deepEqual(getTurnBlocks(turn).map((block) => block.kind), ["thinking"]);
+  assert.equal(getTurnBlocks(turn)[0].streaming, true);
+
+  applyTranscriptEvent(transcript, event("model.delta", { turn_id: "t3", step: 0, attempt: 1, text: "答案" }));
+  assert.equal(turn.streaming?.text, "答案");
+  assert.deepEqual(getTurnBlocks(turn).map((block) => block.kind), ["thinking", "text"]);
+
+  applyTranscriptEvent(transcript, event("model.committed", { step: 0, text: "答案" }, { turnId: "t3" }));
+  assert.equal(turn.reasonings["0"], "先想一想");
+  assert.equal(turn.streamingReasoning, null);
+  assert.equal(turn.streaming, null);
+  const blocks = getTurnBlocks(turn);
+  assert.deepEqual(blocks.map((block) => block.kind), ["thinking", "text"]);
+  assert.equal(blocks[0].streaming, false);
+});

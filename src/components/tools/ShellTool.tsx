@@ -73,7 +73,7 @@ export function ShellTool({
           </div>
           {tool.state === "ok" ? (
             tool.preview ? (
-              <pre className="whitespace-pre-wrap break-words rounded-md bg-muted/50 px-2.5 py-2 font-mono text-xs leading-relaxed text-muted-foreground">
+              <pre className="animate-in fade-in-0 whitespace-pre-wrap break-words rounded-md bg-muted/50 px-2.5 py-2 font-mono text-xs leading-relaxed text-muted-foreground duration-200">
                 {tool.preview}
               </pre>
             ) : (
@@ -81,7 +81,7 @@ export function ShellTool({
             )
           ) : null}
           {tool.state === "fail" ? (
-            <div className="space-y-1 rounded-md bg-destructive/10 px-2.5 py-2 text-destructive">
+            <div className="animate-in fade-in-0 space-y-1 rounded-md bg-destructive/10 px-2.5 py-2 text-destructive duration-200">
               {tool.code ? <div>{tool.code}</div> : null}
               {tool.preview ? (
                 <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-destructive/80">
