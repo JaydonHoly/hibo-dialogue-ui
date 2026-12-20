@@ -4,6 +4,7 @@
 @import "./fonts.css";
 @import "./tokens.css";
 @import "./base.css";
+@import "./markdown.css";
 
 @source "../../node_modules/streamdown/dist/*.js";
 @source "../../node_modules/@streamdown/code/dist/*.js";

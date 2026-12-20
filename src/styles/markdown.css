@@ -1,0 +1,136 @@
+/* Compact, single-shell code blocks rendered by Streamdown inside Markdown. */
+[data-streamdown="code-block"] {
+  margin: 12px 0;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--muted);
+}
+
+[data-streamdown="code-block-header"] {
+  height: auto;
+  padding: 8px 12px 4px;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+[data-streamdown="code-block-header"] > span {
+  margin-left: 0;
+}
+
+[data-streamdown="code-block-actions"] {
+  padding: 0;
+  gap: 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+[data-streamdown="code-block"]:hover [data-streamdown="code-block-actions"],
+[data-streamdown="code-block"]:focus-within [data-streamdown="code-block-actions"] {
+  opacity: 1;
+}
+
+[data-streamdown="code-block-body"] {
+  margin: 0;
+  padding: 6px 12px 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+[data-streamdown="code-block-body"] pre {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+/* Compact tables: single shell, no permanent toolbar row; actions float on hover. */
+[data-streamdown="table-wrapper"]:not([role="presentation"]) {
+  position: relative;
+  margin: 12px 0;
+  padding: 0;
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--background);
+}
+
+[data-streamdown="table-wrapper"]:not([role="presentation"]) > div:has(> button) {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--background) 88%, transparent);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+[data-streamdown="table-wrapper"]:not([role="presentation"]):hover > div:has(> button),
+[data-streamdown="table-wrapper"]:not([role="presentation"]):focus-within > div:has(> button) {
+  opacity: 1;
+}
+
+[data-streamdown="table-wrapper"]:not([role="presentation"]) > div:has(> table) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+[data-streamdown="table-wrapper"]:not([role="presentation"]) [data-streamdown="table-header"] {
+  background: var(--muted);
+}
+
+[data-streamdown="table-wrapper"]:not([role="presentation"]) [data-streamdown="table-header-cell"] {
+  padding: 6px 12px;
+  font-size: 12.5px;
+}
+
+[data-streamdown="table-wrapper"]:not([role="presentation"]) [data-streamdown="table-cell"] {
+  padding: 6px 12px;
+  font-size: 12.5px;
+}
+
+/* Enlarged table opens as a centered modal with the page visible behind it. */
+[data-streamdown="table-fullscreen"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(15, 17, 21, 0.45);
+}
+
+[data-streamdown="table-fullscreen"] > [data-streamdown="table-wrapper"] {
+  display: flex;
+  flex-direction: column;
+  width: min(960px, 92vw);
+  height: auto;
+  max-height: 82vh;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--background);
+  box-shadow: 0 24px 60px rgba(15, 17, 21, 0.28);
+}
+
+[data-streamdown="table-fullscreen"] > [data-streamdown="table-wrapper"] > div:first-child {
+  padding: 10px 12px;
+}
+
+[data-streamdown="table-fullscreen"] > [data-streamdown="table-wrapper"] > div:last-child {
+  min-height: 0;
+  padding: 0 12px 14px;
+}

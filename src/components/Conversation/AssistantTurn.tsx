@@ -10,7 +10,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { getTurnBlocks, type TurnEntry } from "../../core/transcript.ts";
 import { Markdown } from "./Markdown.tsx";
-import { ToolPanel } from "./ToolPanel.tsx";
+import { ToolPanel } from "@/components/tools/ToolPanel";
 
 function formatElapsed(milliseconds: number): string {
   const total = Math.max(0, Math.floor(milliseconds / 1000));

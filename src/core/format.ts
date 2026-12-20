@@ -20,6 +20,7 @@ export interface AttachmentView {
   artifact: string | null;
   kind: AttachmentKind;
   extension: string | null;
+  preview: string | null;
 }
 
 const IMAGE_EXTENSIONS = new Set([
@@ -46,6 +47,7 @@ function extensionOf(value: string): string {
 export function attachmentView(item: unknown): AttachmentView | null {
   let name: string | null = null;
   let artifact: string | null = null;
+  let preview: string | null = null;
   let mediaType = "";
   let kindHint = "";
   if (typeof item === "string") {
@@ -61,10 +63,17 @@ export function attachmentView(item: unknown): AttachmentView | null {
         break;
       }
     }
+    for (const key of ["preview", "thumbnail", "url", "src", "data_url", "dataUrl"]) {
+      const value = record[key];
+      if (typeof value === "string" && value.trim()) {
+        preview = value.trim();
+        break;
+      }
+    }
   }
   if (!name) {
-    if (!artifact) return null;
-    const base = artifact.split(/[\\/]/).pop() ?? artifact;
+    if (!artifact && !preview) return null;
+    const base = (artifact ?? preview ?? "").split(/[\\/]/).pop() ?? artifact ?? "";
     name = base.replace(/^[0-9a-f]{8,}\./i, "附件.");
   }
   const ext = extensionOf(name) || (artifact ? extensionOf(artifact) : "");
@@ -98,7 +107,7 @@ export function attachmentView(item: unknown): AttachmentView | null {
   } else if (DOC_EXTENSIONS.has(ext)) {
     kind = "doc";
   }
-  return { name, artifact, kind, extension: ext || null };
+  return { name, artifact, kind, extension: ext || null, preview };
 }
 
 export function shellCommandOf(args: unknown): string | null {

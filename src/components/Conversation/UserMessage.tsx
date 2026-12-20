@@ -181,12 +181,18 @@ function UserAttachmentCard({
 }) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
-  const isImage = view.kind === "image" && view.artifact !== null;
+  const isImage = view.kind === "image";
+  const directSource = view.preview;
 
   useEffect(() => {
     setUrl(null);
     setFailed(false);
-    if (!isImage || !view.artifact) return;
+    if (!isImage) return;
+    if (directSource) {
+      setUrl(directSource);
+      return;
+    }
+    if (!view.artifact) return;
     let cancelled = false;
     let objectUrl: string | null = null;
     void loadAttachment(view.artifact)
@@ -202,10 +208,11 @@ function UserAttachmentCard({
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [isImage, view.artifact, loadAttachment]);
+  }, [isImage, directSource, view.artifact, loadAttachment]);
 
-  const showImage = isImage && !failed;
-  const canOpen = view.artifact !== null && (!showImage || url !== null);
+  const hasSource = isImage && (directSource !== null || view.artifact !== null);
+  const showImage = hasSource && !failed;
+  const canOpen = showImage ? url !== null : view.artifact !== null;
   const visual = attachmentVisual(view);
   const Glyph = visual.Icon;
 
@@ -221,12 +228,11 @@ function UserAttachmentCard({
       title={view.name}
       aria-label={showImage ? `查看图片：${view.name}` : `打开附件：${view.name}`}
       onClick={() => {
-        if (!view.artifact) return;
         if (showImage) {
           if (url) onOpenImage(url, view.name);
-        } else {
-          onOpenFile(view.artifact);
+          return;
         }
+        if (view.artifact) onOpenFile(view.artifact);
       }}
     >
       {showImage ? (

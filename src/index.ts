@@ -9,19 +9,13 @@ export { ChatHeader } from "./components/Conversation/ChatHeader.tsx";
 export { Conversation } from "./components/Conversation/Conversation.tsx";
 export { EmptyState } from "./components/Conversation/EmptyState.tsx";
 export { Markdown } from "./components/Conversation/Markdown.tsx";
-export { ShellTool } from "./components/Conversation/ShellTool.tsx";
-export { ToolPanel } from "./components/Conversation/ToolPanel.tsx";
+export { ShellTool } from "./components/tools/ShellTool.tsx";
+export { ToolCall } from "./components/tools/ToolCall.tsx";
+export { ToolPanel } from "./components/tools/ToolPanel.tsx";
+export { ToolStatus } from "./components/tools/ToolStatus.tsx";
 export { Transcript } from "./components/Conversation/Transcript.tsx";
 export { UserMessage } from "./components/Conversation/UserMessage.tsx";
 
-export {
-  Tool,
-  ToolContent,
-  ToolHeader,
-  ToolInput,
-  ToolOutput,
-  getStatusBadge,
-} from "./components/ai-elements/tool.tsx";
 export {
   Message,
   MessageAction,
@@ -65,5 +59,4 @@ export type {
   TurnEvent,
   TurnOutcome,
 } from "./types.ts";
-export type { ToolPart, ToolState } from "./components/ai-elements/tool.tsx";
 export type { MessageRole } from "./components/ai-elements/message.tsx";

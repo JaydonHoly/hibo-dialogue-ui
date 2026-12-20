@@ -102,6 +102,7 @@ export const MessageAction = ({
 export type MessageResponseProps = ComponentProps<typeof Streamdown>;
 
 const streamdownPlugins = { cjk, code };
+const streamdownControls = { code: { copy: true, download: false } } as const;
 
 export const MessageResponse = memo(
   ({ className, ...props }: MessageResponseProps) => (
@@ -110,6 +111,8 @@ export const MessageResponse = memo(
         "size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
         className
       )}
+      controls={streamdownControls}
+      lineNumbers={false}
       plugins={streamdownPlugins}
       {...props}
     />

@@ -5,11 +5,11 @@
 ## 包含内容
 
 - `Conversation`：对话时间轴容器，负责滚动、历史分页触发与状态横幅。
-- `Transcript` / `AssistantTurn` / `UserMessage` / `ToolPanel` / `Markdown`：消息与工具时间轴渲染。
-- `ShellTool`：shell 等命令行工具的轻量展示（直接显示 `$ 命令`，输出按终端文本呈现），`ToolPanel` 自动分流。
+- `Transcript` / `AssistantTurn` / `UserMessage` / `Markdown`：消息与工具时间轴渲染。
+- `ToolPanel` / `ShellTool` / `ToolCall` / `ToolStatus`：自有工具展示基础组件。`ShellTool` 展示 shell 等命令行工具（直接显示 `$ 命令`，输出按终端文本呈现）；`ToolCall` 展示其他工具（中文工具名、参数拆成字段、结果与错误文本化，不展示 JSON）；`ToolPanel` 按工具名自动分流；`ToolStatus` 展示运行状态。
 - `EmptyState` / `Banners` / `ChatHeader`：空状态、阻塞横幅与标题。
 - `createTranscript` / `applyTranscriptEvent`：把事件流投影为时间轴条目；组件只消费投影结果。
-- `Message` / `MessageResponse` / `Tool` / `CodeBlock` 等可复用基础组件。
+- `Message` / `MessageResponse` / `CodeBlock` / `Shimmer` 等可复用基础组件。
 - 内嵌 HarmonyOS Sans SC（Light / Regular）与主题样式。
 
 ## 开发

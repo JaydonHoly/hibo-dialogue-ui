@@ -38,7 +38,12 @@ test("format helpers strip working directory context and normalize attachments",
       artifact: "D:\\att\\photo.png",
       kind: "image",
       extension: "png",
+      preview: null,
     },
+  );
+  assert.equal(
+    attachmentView({ name: "inline.png", preview: "data:image/png;base64,AAA" })?.preview,
+    "data:image/png;base64,AAA",
   );
   assert.equal(attachmentView({ name: "main.ts" })?.kind, "code");
   assert.equal(attachmentView({ name: "data.csv" })?.kind, "sheet");

@@ -15,21 +15,15 @@ import {
   MessageResponse,
   ShellTool,
   Shimmer,
-  Tool,
-  ToolContent,
-  ToolHeader,
-  ToolInput,
-  ToolOutput,
+  ToolCall,
   ToolPanel,
   Transcript,
   UserMessage,
   applyTranscriptEvent,
   createTranscript,
-  getStatusBadge,
   type BlockedInfo,
   type SessionStatus,
   type ToolEntry,
-  type ToolState,
   type TranscriptModel,
   type TurnEntry,
   type TurnEvent,
@@ -162,8 +156,7 @@ function buildTranscript(): TranscriptModel {
 }
 
 async function loadDemoAttachment(artifact: string): Promise<Blob> {
-  const fileName = artifact.split("/").pop() ?? artifact;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" rx="16" fill="#edf3fe"/><circle cx="160" cy="84" r="38" fill="#4176e6"/><text x="160" y="90" font-size="14" text-anchor="middle" fill="#ffffff" font-family="sans-serif">IMG</text><text x="160" y="152" font-size="12" text-anchor="middle" fill="#61666b" font-family="sans-serif">${fileName}</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ec5ff"/><stop offset="1" stop-color="#e6f0ff"/></linearGradient></defs><rect width="320" height="200" fill="url(#sky)"/><circle cx="248" cy="54" r="24" fill="#ffd166"/><path d="M0 156 L76 92 L140 148 L198 106 L320 178 L320 200 L0 200 Z" fill="#4d7c9e"/><path d="M0 178 L96 128 L176 176 L260 140 L320 168 L320 200 L0 200 Z" fill="#2f5d7c"/><text x="300" y="190" font-size="9" text-anchor="end" fill="rgba(255,255,255,0.65)" font-family="sans-serif">${artifact}</text></svg>`;
   return new Blob([svg], { type: "image/svg+xml" });
 }
 
@@ -203,6 +196,8 @@ const USER_ATTACHMENTS: UserEntry = {
     { name: "报告.pdf", artifact: "demo/report.pdf" },
     { name: "脚本.py", artifact: "demo/script.py" },
     { name: "main.ts", artifact: "demo/main.ts" },
+    { name: "动图.gif", artifact: "demo/anim.gif" },
+    { name: "录屏.mp4", artifact: "demo/demo.mp4" },
     { name: "归档.zip", artifact: "demo/archive.zip" },
     { name: "未知文件.bin", artifact: "demo/unknown.bin" },
   ],
@@ -218,6 +213,18 @@ const RUNNING_TOOL: ToolEntry = {
   ok: null,
   code: null,
   preview: null,
+};
+
+const READ_OK_TOOL: ToolEntry = {
+  callId: "tp-read-ok",
+  name: "read_file",
+  args: { path: "src/index.ts" },
+  step: 0,
+  state: "ok",
+  ok: true,
+  code: "ok",
+  preview:
+    'import "streamdown/styles.css";\nimport "./styles/index.css";\n\nexport {\n  AssistantTurn,\n  Conversation,\n} from "./components/Conversation";',
 };
 
 const OK_TOOL: ToolEntry = {
@@ -277,16 +284,6 @@ const SHELL_FAIL_TOOL: ToolEntry = {
     "src/core/transcript.ts(12,5): error TS2322: Type 'string' is not assignable to type 'number'.",
 };
 
-const TOOL_STATES: ToolState[] = [
-  "approval-requested",
-  "approval-responded",
-  "input-available",
-  "input-streaming",
-  "output-available",
-  "output-denied",
-  "output-error",
-];
-
 const BLOCKED_INFO: BlockedInfo = {
   code: "rate_limited",
   message: "模型服务限流，请稍后重试",
@@ -318,7 +315,7 @@ const SECTION_NAV = [
   { id: "header-empty", label: "ChatHeader / EmptyState" },
   { id: "markdown", label: "Markdown" },
   { id: "message-primitives", label: "Message" },
-  { id: "tool-primitives", label: "Tool" },
+  { id: "tool-call", label: "ToolCall" },
   { id: "code-shimmer", label: "CodeBlock / Shimmer" },
 ];
 
@@ -621,7 +618,7 @@ export function App() {
         <Section
           id="user-message"
           title="UserMessage"
-          description="普通消息、超过三行的自动折叠、以及统一的附件卡片。图片附件通过 loadAttachment 加载并支持灯箱；文件附件按扩展名显示对应图标与扩展名标签，点击触发 onOpenAttachment。"
+          description="普通消息、超过三行的自动折叠、以及统一的附件卡片。图片附件直接显示缩略图并支持灯箱（优先使用 preview/url，否则通过 loadAttachment 加载）；文件附件按扩展名显示对应图标与扩展名标签，点击触发 onOpenAttachment。"
           tag="用户消息"
         >
           <div className="showcase-stack">
@@ -647,7 +644,7 @@ export function App() {
             </div>
             <div className="showcase-item">
               <div className="showcase-item-head">
-                <code>附件 · image / word / excel / ppt / pdf / py / ts / zip / file</code>
+                <code>附件 · image / gif / mp4 / word / excel / ppt / pdf / py / ts / zip / file</code>
               </div>
               <UserMessage
                 entry={USER_ATTACHMENTS}
@@ -688,16 +685,16 @@ export function App() {
         <Section
           id="tool-panel"
           title="ToolPanel"
-          description="ToolPanel 按工具名分流：shell 等命令行工具走项目自有的 ShellTool（直接显示命令，输出按终端文本呈现），其他工具走 ai-elements 的通用 Tool。点击标题可展开。"
+          description="ToolPanel 按工具名分流：shell 等命令行工具走 ShellTool（直接显示命令，输出按终端文本呈现），其他工具走 ToolCall（中文工具名 + 可读字段和结果，不展示原始 JSON）。点击标题可展开。"
           tag="工具面板"
         >
           <div className="showcase-stack">
             <div className="showcase-item">
               <div className="showcase-item-head">
                 <code>ToolPanel · 折叠态</code>
-                <span>shell → ShellTool，其余 → 通用 Tool</span>
+                <span>点击展开查看 running / 已完成 / 失败</span>
               </div>
-              <ToolPanel tools={[RUNNING_TOOL, OK_TOOL, FAIL_TOOL]} />
+              <ToolPanel tools={[RUNNING_TOOL, READ_OK_TOOL, OK_TOOL, FAIL_TOOL]} />
             </div>
             <div className="showcase-item">
               <div className="showcase-item-head">
@@ -797,7 +794,7 @@ export function App() {
         <Section
           id="message-primitives"
           title="Message 基础组件"
-          description="Message / MessageContent / MessageResponse / MessageActions / MessageAction 的组合用法。"
+          description="Message / MessageContent / MessageResponse / MessageActions / MessageAction 的组合用法；操作按钮与助手回复一致，悬停或聚焦时显示。"
           tag="ai-elements"
         >
           <div className="showcase-frame showcase-stack">
@@ -810,7 +807,7 @@ export function App() {
                   {"**MessageResponse** 渲染的 Markdown，支持 `行内代码` 与列表：\n\n1. 第一项\n2. 第二项"}
                 </MessageResponse>
               </MessageContent>
-              <MessageActions>
+              <MessageActions className="opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
                 <MessageAction
                   label={copied ? "已复制" : "复制"}
                   onClick={copySample}
@@ -824,34 +821,15 @@ export function App() {
         </Section>
 
         <Section
-          id="tool-primitives"
-          title="Tool 基础组件"
-          description="Tool / ToolHeader / ToolContent / ToolInput / ToolOutput / getStatusBadge；包含全部 7 种 ToolState 徽标，以及成功与错误两种展开态。"
-          tag="ai-elements"
+          id="tool-call"
+          title="ToolCall"
+          description="ToolCall：非 shell 工具的易读展示（中文工具名、字段化参数、文本化结果与错误），支持运行中 / 已完成 / 失败三种状态。"
+          tag="基础组件"
         >
-          <div className="showcase-badges">
-            {TOOL_STATES.map((state) => (
-              <span className="showcase-badge-item" key={state}>
-                {getStatusBadge(state)}
-                <code>{state}</code>
-              </span>
-            ))}
-          </div>
           <div className="showcase-stack">
-            <Tool defaultOpen>
-              <ToolHeader state="output-available" title="search" toolName="search" type="dynamic-tool" />
-              <ToolContent>
-                <ToolInput input={{ query: "hibo dialogue" }} />
-                <ToolOutput output={{ hits: 3, preview: "..." }} />
-              </ToolContent>
-            </Tool>
-            <Tool defaultOpen>
-              <ToolHeader state="output-error" title="http_request" toolName="http_request" type="dynamic-tool" />
-              <ToolContent>
-                <ToolInput input={{ url: "https://example.invalid" }} />
-                <ToolOutput errorText="E_NETWORK：连接超时" output={undefined} />
-              </ToolContent>
-            </Tool>
+            <ToolCall defaultOpen tool={RUNNING_TOOL} />
+            <ToolCall defaultOpen tool={READ_OK_TOOL} />
+            <ToolCall defaultOpen tool={FAIL_TOOL} />
           </div>
         </Section>
 
