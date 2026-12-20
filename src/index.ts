@@ -25,6 +25,7 @@ export {
 } from "./components/base/message.tsx";
 export { CodeBlock } from "./components/base/code-block.tsx";
 export { HtmlPreview } from "./components/base/html-preview.tsx";
+export { ImageLightbox } from "./components/base/image-lightbox.tsx";
 export { Shimmer } from "./components/base/shimmer.tsx";
 export type { HtmlPreviewProps } from "./components/base/html-preview.tsx";
 

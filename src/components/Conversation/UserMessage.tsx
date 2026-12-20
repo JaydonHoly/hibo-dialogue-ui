@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { ImageLightbox } from "@/components/base/image-lightbox";
 import { Message, MessageContent } from "@/components/base/message";
 import { cn } from "@/lib/utils";
 import {
@@ -14,7 +14,6 @@ import {
   FileVideoIcon,
   ImageIcon,
   PresentationIcon,
-  XIcon,
 } from "lucide-react";
 import { attachmentView, type AttachmentView } from "../../core/format.ts";
 import type { UserEntry } from "../../core/transcript.ts";
@@ -214,81 +213,6 @@ function AppBadge({ view, large = false }: { view: AttachmentView; large?: boole
 function appOpenLabel(view: AttachmentView): string {
   const label = defaultAppOf(view).label;
   return label === "默认工具" ? "用默认工具打开" : `用 ${label} 打开`;
-}
-
-function ImageLightbox({
-  src,
-  name,
-  view,
-  onClose,
-  onDownload,
-  onOpenFile,
-}: {
-  src: string;
-  name: string;
-  view: AttachmentView;
-  onClose: () => void;
-  onDownload: () => void;
-  onOpenFile?: () => void;
-}) {
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[120] flex cursor-zoom-out items-center justify-center bg-black/75 p-8"
-      role="dialog"
-      aria-modal="true"
-      aria-label={name}
-      onClick={onClose}
-    >
-      <div
-        className="absolute top-4 right-4 flex items-center gap-2"
-        onClick={(event) => event.stopPropagation()}
-      >
-        {onOpenFile ? (
-          <button
-            className="rounded-lg transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-            type="button"
-            title={appOpenLabel(view)}
-            aria-label={`${appOpenLabel(view)}：${name}`}
-            onClick={onOpenFile}
-          >
-            <AppBadge large view={view} />
-          </button>
-        ) : null}
-        <button
-          className="grid size-8 place-items-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
-          type="button"
-          title="下载"
-          aria-label={`下载：${name}`}
-          onClick={onDownload}
-        >
-          <DownloadIcon className="size-4" />
-        </button>
-        <button
-          className="grid size-8 place-items-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
-          type="button"
-          aria-label="关闭图片预览"
-          onClick={onClose}
-        >
-          <XIcon className="size-4" />
-        </button>
-      </div>
-      <img
-        className="max-h-[86vh] max-w-[92vw] cursor-default rounded-lg object-contain shadow-2xl"
-        src={src}
-        alt={name}
-        onClick={(event) => event.stopPropagation()}
-      />
-    </div>,
-    document.body,
-  );
 }
 
 function UserAttachmentCard({
@@ -569,11 +493,30 @@ export function UserMessage({
         <ImageLightbox
           src={lightbox.src}
           name={lightbox.name}
-          view={lightbox.view}
           onClose={() => setLightbox(null)}
-          onDownload={() => void downloadAttachment(lightbox.view)}
-          onOpenFile={
-            lightboxArtifact ? () => onOpenAttachment(lightboxArtifact) : undefined
+          actions={
+            <>
+              {lightboxArtifact ? (
+                <button
+                  className="rounded-lg transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                  type="button"
+                  title={appOpenLabel(lightbox.view)}
+                  aria-label={`${appOpenLabel(lightbox.view)}：${lightbox.name}`}
+                  onClick={() => onOpenAttachment(lightboxArtifact)}
+                >
+                  <AppBadge large view={lightbox.view} />
+                </button>
+              ) : null}
+              <button
+                className="grid size-8 place-items-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
+                type="button"
+                title="下载"
+                aria-label={`下载：${lightbox.name}`}
+                onClick={() => void downloadAttachment(lightbox.view)}
+              >
+                <DownloadIcon className="size-4" />
+              </button>
+            </>
           }
         />
       ) : null}

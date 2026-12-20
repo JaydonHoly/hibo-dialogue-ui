@@ -36,6 +36,10 @@ function liveTs(millisecondsAgo: number): string {
   return new Date(Date.now() - millisecondsAgo).toISOString();
 }
 
+const MARKDOWN_IMAGE_URL = "/demo-timeline.svg";
+
+const ASSISTANT_REPLY_TEXT = `当前工作目录是空的。\n\n我用 \`dir /a\` 确认过了；加上 \`/a\` 后，隐藏项和系统项也会列出来。\n\n![对话时间轴示意图](${MARKDOWN_IMAGE_URL})`;
+
 const DEMO_EVENTS: TurnEvent[] = [
   {
     seq: 1,
@@ -44,8 +48,11 @@ const DEMO_EVENTS: TurnEvent[] = [
     turn_id: null,
     data: {
       message_id: "m1",
-      text: "[当前工作目录：D:\\work\\demo]\n帮我看看当前目录都有什么",
-      attachments: [],
+      text: "[当前工作目录：D:\\work\\demo]\n帮我看看当前目录，以及这两张图片。",
+      attachments: [
+        { name: "截图.png", artifact: "demo/screenshot.png" },
+        { name: "动图.gif", artifact: "demo/anim.gif" },
+      ],
     },
   },
   {
@@ -90,7 +97,7 @@ const DEMO_EVENTS: TurnEvent[] = [
     data: {
       step: 1,
       finish: "normal",
-      text: "当前工作目录是空的。\n\n我用 `dir /a` 确认过了；加上 `/a` 后，隐藏项和系统项也会列出来。",
+      text: ASSISTANT_REPLY_TEXT,
       tool_calls: [],
     },
   },
@@ -156,7 +163,15 @@ function buildTranscript(): TranscriptModel {
 }
 
 async function loadDemoAttachment(artifact: string): Promise<Blob> {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ec5ff"/><stop offset="1" stop-color="#e6f0ff"/></linearGradient></defs><rect width="320" height="200" fill="url(#sky)"/><circle cx="248" cy="54" r="24" fill="#ffd166"/><path d="M0 156 L76 92 L140 148 L198 106 L320 178 L320 200 L0 200 Z" fill="#4d7c9e"/><path d="M0 178 L96 128 L176 176 L260 140 L320 168 L320 200 L0 200 Z" fill="#2f5d7c"/><text x="300" y="190" font-size="9" text-anchor="end" fill="rgba(255,255,255,0.65)" font-family="sans-serif">${artifact}</text></svg>`;
+  const palettes = [
+    ["#8ec5ff", "#e6f0ff", "#4d7c9e", "#2f5d7c"],
+    ["#c9bcff", "#f0ecff", "#7b6bd6", "#5a4fae"],
+    ["#a7e8c8", "#e9fbf2", "#3f9b72", "#2e7a59"],
+  ];
+  const hash = [...artifact].reduce((total, char) => total + char.charCodeAt(0), 0);
+  const palette = palettes[hash % palettes.length] ?? palettes[0]!;
+  const [skyTop, skyBottom, hill1, hill2] = palette;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${skyTop}"/><stop offset="1" stop-color="${skyBottom}"/></linearGradient></defs><rect width="320" height="200" fill="url(#sky)"/><circle cx="248" cy="54" r="24" fill="#ffd166"/><path d="M0 156 L76 92 L140 148 L198 106 L320 178 L320 200 L0 200 Z" fill="${hill1}"/><path d="M0 178 L96 128 L176 176 L260 140 L320 168 L320 200 L0 200 Z" fill="${hill2}"/><text x="300" y="190" font-size="9" text-anchor="end" fill="rgba(255,255,255,0.65)" font-family="sans-serif">${artifact}</text></svg>`;
   return new Blob([svg], { type: "image/svg+xml" });
 }
 
@@ -804,6 +819,15 @@ export function App() {
               </div>
               <div className="showcase-frame showcase-md">
                 <Markdown text={'```html\n<div style="font-family: sans-serif; padding: 16px; border-radius: 12px; background: linear-gradient(135deg, #eef4ff, #f6f0ff); color: #1d3b7a;">\n  <h3 style="margin: 0 0 8px; font-size: 16px;">浏览器式预览</h3>\n  <p style="margin: 0 0 10px; color: #475569; font-size: 13px;">这段 HTML 在沙箱 iframe 中渲染，内联样式与脚本都能生效。</p>\n  <button onclick="this.textContent = \'已点击\'" style="padding: 6px 12px; border: 0; border-radius: 8px; background: #4176e6; color: #fff; font-size: 12px; cursor: pointer;">点我试试</button>\n</div>\n```'} />
+              </div>
+            </div>
+            <div className="showcase-cell">
+              <div className="showcase-item-head">
+                <code>markdown image</code>
+                <span>![]() 直接加载地址</span>
+              </div>
+              <div className="showcase-frame showcase-md">
+                <Markdown text={`![对话时间轴示意图](${MARKDOWN_IMAGE_URL})`} />
               </div>
             </div>
             <div className="showcase-cell">

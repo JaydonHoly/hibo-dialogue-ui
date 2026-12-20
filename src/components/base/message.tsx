@@ -14,6 +14,7 @@ import type { ComponentProps, HTMLAttributes } from "react";
 import { memo } from "react";
 import { Streamdown } from "streamdown";
 import { HtmlPreview } from "./html-preview.tsx";
+import { MarkdownImage } from "./markdown-image.tsx";
 import { streamdownMermaid } from "./mermaid.ts";
 
 export type MessageRole = "user" | "assistant" | "system";
@@ -113,6 +114,7 @@ const streamdownPlugins = {
   renderers: streamdownRenderers,
 };
 const streamdownControls = { code: { copy: true, download: false } } as const;
+const streamdownComponents = { img: MarkdownImage };
 
 export const MessageResponse = memo(
   ({ className, ...props }: MessageResponseProps) => (
@@ -121,6 +123,7 @@ export const MessageResponse = memo(
         "size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
         className
       )}
+      components={streamdownComponents}
       controls={streamdownControls}
       lineNumbers={false}
       plugins={streamdownPlugins}
