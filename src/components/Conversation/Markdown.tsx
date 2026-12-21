@@ -6,32 +6,57 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from "react";
 import { MessageResponse } from "@/components/base/message";
-import { useTimelineFileBrowser } from "@/components/Timeline/context";
+import {
+  useTimelineConfig,
+  useTimelineFileBrowser,
+} from "@/components/Timeline/context";
 
 const STREAM_RENDER_INTERVAL = 50;
 // Streamdown's default sanitizer only allows http(s)/mailto/tel links, so
-// preview:// links are rewritten to a temporary https prefix for rendering
-// and restored to their canonical form when a link is clicked.
+// configured local file link schemes are rewritten to a temporary https prefix
+// for rendering and restored to their canonical form when a link is clicked.
 const PREVIEW_LINK_PREFIX = "https://hibo-preview.invalid/";
+const DEFAULT_LINK_SCHEMES = ["preview"];
 
-function rewritePreviewLinks(markdown: string): string {
-  return markdown
-    .replace(
-      /(\]\(\s*<?)(preview:\/\/)([^)\s>]+)/gi,
-      (_match, prefix: string, _scheme: string, rest: string) =>
-        `${prefix}${PREVIEW_LINK_PREFIX}${rest}`,
-    )
-    .replace(
-      /(^\s*\[[^\]]+\]:\s*<?)(preview:\/\/)(\S+?)(>?)$/gm,
-      (_match, prefix: string, _scheme: string, rest: string, suffix: string) =>
-        `${prefix}${PREVIEW_LINK_PREFIX}${rest}${suffix}`,
-    );
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function rewritePreviewLinks(markdown: string, schemes: string[]): string {
+  let result = markdown;
+  for (const rawScheme of schemes) {
+    const scheme = rawScheme.trim().replace(/[^A-Za-z0-9+.-]/g, "");
+    if (!scheme) continue;
+    const escaped = escapeRegExp(scheme);
+    result = result
+      .replace(
+        new RegExp(`(\\]\\(\\s*<?)(${escaped}:\\/\\/)([^)\\s>]+)`, "gi"),
+        (_match, prefix: string, _scheme: string, rest: string) =>
+          `${prefix}${PREVIEW_LINK_PREFIX}${scheme}/${rest}`,
+      )
+      .replace(
+        new RegExp(
+          `(^\\s*\\[[^\\]]+\\]:\\s*<?)(${escaped}:\\/\\/)(\\S+?)(>?)$`,
+          "gmi",
+        ),
+        (
+          _match,
+          prefix: string,
+          _scheme: string,
+          rest: string,
+          suffix: string,
+        ) => `${prefix}${PREVIEW_LINK_PREFIX}${scheme}/${rest}${suffix}`,
+      );
+  }
+  return result;
 }
 
 function restorePreviewHref(href: string): string {
-  return href.startsWith(PREVIEW_LINK_PREFIX)
-    ? `preview://${href.slice(PREVIEW_LINK_PREFIX.length)}`
-    : href;
+  if (!href.startsWith(PREVIEW_LINK_PREFIX)) return href;
+  const rest = href.slice(PREVIEW_LINK_PREFIX.length);
+  const separator = rest.indexOf("/");
+  if (separator <= 0) return href;
+  return `${rest.slice(0, separator)}://${rest.slice(separator + 1)}`;
 }
 
 export interface MarkdownProps {
@@ -50,7 +75,10 @@ function MarkdownView({
   className,
   onLinkClick,
 }: MarkdownProps) {
+  const config = useTimelineConfig();
   const fileBrowser = useTimelineFileBrowser();
+  const linkSchemes =
+    config.fileBrowser?.linkSchemes ?? DEFAULT_LINK_SCHEMES;
   const [displayText, setDisplayText] = useState(text);
   const lastRenderRef = useRef(0);
 
@@ -93,7 +121,7 @@ function MarkdownView({
       }}
     >
       <MessageResponse isAnimating={streaming}>
-        {rewritePreviewLinks(displayText)}
+        {rewritePreviewLinks(displayText, linkSchemes)}
       </MessageResponse>
     </div>
   );

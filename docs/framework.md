@@ -3,14 +3,17 @@
 ## 1. 分层结构
 
 ```text
-core/timeline.ts          中立模型与 hibo 转换
+core/timeline.ts          中立模型
 core/timeline-store.ts    headless store + 合批
+core/timeline-adapter.ts  通用 TimelineAdapter 协议接口
 core/labels.ts            中英文文案字典
-adapters/hibo.ts          hibo 事件适配器
-components/Timeline/*     通用 Timeline / TimelineChat / Provider
+adapters/hibo.ts          hibo 事件适配器（仅从 hibo 子路径导出）
+components/Timeline/*     通用 Timeline / TimelineChat / Provider / 文件查看区
 components/Composer/*     通用输入框
-components/Conversation/* 旧版 hibo 兼容展示层
+components/Conversation/* 通用 Markdown / EmptyState + hibo 旧版组件（旧版仅从 hibo 子路径导出）
 ```
+
+根入口 `hibo-dialogue-ui` 只导出通用框架；所有 hibo 协议与旧版组件通过 `hibo-dialogue-ui/hibo` 引入。
 
 ## 2. 中立模型
 
@@ -221,6 +224,9 @@ adapter.dispose();
     },
     onOpenExternal: (url) => window.open(url, "_blank"),
     onUnresolvedLink: (href) => console.warn("unresolved", href),
+    linkSchemes: ["preview", "artifact"],
+    renderPreview: ({ tab, defaultPreview }) =>
+      tab.path?.endsWith(".md") ? <MarkdownFilePreview path={tab.path} /> : defaultPreview,
     sandbox: "allow-scripts allow-forms allow-modals allow-popups allow-downloads",
   }}
 >
@@ -239,8 +245,10 @@ adapter.dispose();
   - `preview://...` 与相对路径/本地路径由 `resolveLink(href, { entry })` 解析后进入查看区
   - 匹配已有标签页时激活，不重复创建；`Ctrl/Cmd + 点击` 新开标签页，`Shift + 点击` 新窗口打开
   - 无法解析时调用 `onUnresolvedLink`，阻止默认跳转
-- 为了让 Streamdown 安全渲染 `preview://` 链接，`Markdown` 会将其临时转换为允许的 HTTPS 占位形式，点击时恢复为 `preview://` 再交给查看区处理
+- 默认拦截 `preview://` 链接，可通过 `fileBrowser.linkSchemes` 增加宿主自定义协议（如 `artifact://`）；`Markdown` 会将其临时转换为允许的 HTTPS 占位形式，点击时还原后再交给查看区处理
 - iframe 默认 sandbox 不包含 `allow-same-origin`，隔离交付物脚本与宿主页面
+- 自定义浏览器/预览：`components.FileBrowser` 可整体替换浏览器壳；`fileBrowser.renderPreview` 可只替换内容区渲染（拿到 `tab / loading / error / reload / defaultPreview`）
+- 自定义协议适配器：实现 `TimelineAdapter<Event>`（`push / flush / reset / dispose`，可选 `store / snapshot`）即可接入任意事件源
 
 也可单独使用受控组件：
 

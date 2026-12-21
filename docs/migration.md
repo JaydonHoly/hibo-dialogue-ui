@@ -1,6 +1,6 @@
 # 从旧版迁移
 
-## 旧版路径（仍然兼容）
+## 旧版路径（2.0 起从 hibo 子路径引入）
 
 ```tsx
 import {
@@ -8,7 +8,7 @@ import {
   applyTranscriptEvent,
   createTranscript,
   createTranscriptBatcher,
-} from "hibo-dialogue-ui";
+} from "hibo-dialogue-ui/hibo";
 import "hibo-dialogue-ui/style.css";
 
 const transcript = createTranscript();
@@ -37,7 +37,7 @@ for await (const event of stream) batcher.push(event);
 />;
 ```
 
-旧版组件与 `applyTranscriptEvent` 系列在 1.x 中保留，建议新项目使用中立模型。
+旧版组件与 `applyTranscriptEvent` 系列仍保留，但 2.0 起全部位于 `hibo-dialogue-ui/hibo`，根入口 `hibo-dialogue-ui` 只导出通用时间轴框架。建议新项目使用中立模型。
 
 ## 新路径：Store + hibo 适配器
 
@@ -107,7 +107,9 @@ const store = createTimelineStore([
 
 ## 兼容性说明
 
-- 1.0.0 保留 0.x 的全部导出
-- 旧 `Transcript` 结构与 `TurnEvent` 类型不变
-- 新增能力均为增量导出：`Timeline`, `TimelineChat`, `TimelineProvider`, `DeliverablesBlock`, `createTimelineStore`, `createHiboAdapter`, `useTimelineStore` 等
+- 2.0.0 起根入口只导出通用框架 API
+  - 通用：`Timeline`, `TimelineChat`, `TimelineProvider`, `DeliverablesBlock`, `DeliverableBrowser`, `Composer`, `createTimelineStore`, `useTimelineStore`, `TimelineModel` 等
+  - hibo：`createHiboAdapter`, `hiboTranscriptToTimeline`, 旧版 `Conversation / Transcript / applyTranscriptEvent` 等全部通过 `hibo-dialogue-ui/hibo` 引入
+- 旧 `Transcript` 结构与 `TurnEvent` 类型不变，仅迁移了导入路径
 - 子路径 `hibo-dialogue-ui/hibo`、`hibo-dialogue-ui/composer` 可按需引入；样式仍统一导入 `hibo-dialogue-ui/style.css`
+- 从 1.x 升级时，把 hibo 专用的导入从 `"hibo-dialogue-ui"` 改为 `"hibo-dialogue-ui/hibo"` 即可

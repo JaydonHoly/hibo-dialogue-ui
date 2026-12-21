@@ -16,6 +16,24 @@ export {
 } from "../core/transcript.ts";
 export { createTranscriptBatcher } from "../core/transcript-batcher.ts";
 export type { TranscriptBatcher } from "../core/transcript-batcher.ts";
+export {
+  attachmentLabel,
+  attachmentView,
+  shellCommandOf,
+  stripWorkingDirectoryPrefix,
+} from "../core/format.ts";
+export { AssistantTurn } from "../components/Conversation/AssistantTurn.tsx";
+export { Banners } from "../components/Conversation/Banners.tsx";
+export { ChatHeader } from "../components/Conversation/ChatHeader.tsx";
+export { Conversation } from "../components/Conversation/Conversation.tsx";
+export { ThinkingBlock } from "../components/Conversation/ThinkingBlock.tsx";
+export { Transcript } from "../components/Conversation/Transcript.tsx";
+export { UserMessage } from "../components/Conversation/UserMessage.tsx";
+export { ShellTool } from "../components/tools/ShellTool.tsx";
+export { ToolCall } from "../components/tools/ToolCall.tsx";
+export { ToolPanel } from "../components/tools/ToolPanel.tsx";
+export { ToolStatus } from "../components/tools/ToolStatus.tsx";
+export type { AttachmentKind, AttachmentView } from "../core/format.ts";
 export type {
   TurnBlock,
   Transcript as TranscriptModel,

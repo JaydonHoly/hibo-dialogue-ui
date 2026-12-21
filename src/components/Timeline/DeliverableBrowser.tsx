@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -17,6 +17,14 @@ export interface DeliverableBrowserTab {
   path?: string;
 }
 
+export interface DeliverableBrowserPreviewProps {
+  tab: DeliverableBrowserTab;
+  loading: boolean;
+  error: boolean;
+  reload: () => void;
+  defaultPreview: ReactNode;
+}
+
 export interface DeliverableBrowserProps {
   open: boolean;
   tabs: DeliverableBrowserTab[];
@@ -26,6 +34,7 @@ export interface DeliverableBrowserProps {
   onClose: () => void;
   onOpenExternal?: (tab: DeliverableBrowserTab) => void;
   onReload?: (tab: DeliverableBrowserTab) => void;
+  renderPreview?: (props: DeliverableBrowserPreviewProps) => ReactNode;
   sandbox?: string;
   labels?: TimelineLabels;
   className?: string;
@@ -46,6 +55,7 @@ export function DeliverableBrowser({
   onClose,
   onOpenExternal,
   onReload,
+  renderPreview,
   sandbox = DEFAULT_SANDBOX,
   labels,
   className,
@@ -256,23 +266,36 @@ export function DeliverableBrowser({
             </div>
           </div>
         ) : null}
-        <iframe
-          ref={iframeRef}
-          key={`${active.id}:${reloadNonce}`}
-          className="size-full border-0 bg-white"
-          src={active.url}
-          title={active.title}
-          sandbox={sandbox}
-          referrerPolicy="no-referrer"
-          onLoad={() => {
-            setLoading(false);
-            setError(false);
-          }}
-          onError={() => {
-            setLoading(false);
-            setError(true);
-          }}
-        />
+        {(() => {
+          const iframe = (
+            <iframe
+              ref={iframeRef}
+              key={`${active.id}:${reloadNonce}`}
+              className="size-full border-0 bg-white"
+              src={active.url}
+              title={active.title}
+              sandbox={sandbox}
+              referrerPolicy="no-referrer"
+              onLoad={() => {
+                setLoading(false);
+                setError(false);
+              }}
+              onError={() => {
+                setLoading(false);
+                setError(true);
+              }}
+            />
+          );
+          return renderPreview
+            ? renderPreview({
+                tab: active,
+                loading,
+                error,
+                reload,
+                defaultPreview: iframe,
+              })
+            : iframe;
+        })()}
       </div>
     </section>
   );

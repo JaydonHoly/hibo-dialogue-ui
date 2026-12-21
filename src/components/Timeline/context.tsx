@@ -29,6 +29,8 @@ import type {
 } from "../../core/timeline.ts";
 import {
   DeliverableBrowser,
+  type DeliverableBrowserPreviewProps,
+  type DeliverableBrowserProps,
   type DeliverableBrowserTab,
 } from "./DeliverableBrowser.tsx";
 
@@ -71,6 +73,7 @@ export interface TimelineComponents {
     tool: TimelineTool;
     context: TimelineRenderContext;
   }>;
+  FileBrowser?: ComponentType<DeliverableBrowserProps>;
 }
 
 export interface TimelineClassNames {
@@ -122,6 +125,9 @@ export interface TimelineFileBrowserLinkOptions {
 
 export interface TimelineFileBrowserConfig {
   enabled?: boolean;
+  /** Extra URL schemes intercepted as file links (defaults to ["preview"]). */
+  linkSchemes?: string[];
+  renderPreview?: (props: DeliverableBrowserPreviewProps) => ReactNode;
   resolveUrl?: (
     file: TimelineDeliverable,
   ) => Promise<string> | string;
@@ -546,19 +552,26 @@ export function TimelineProvider({
               className="hibo-file-browser-pane"
               data-file-browser-pane="true"
             >
-              <DeliverableBrowser
-                open={browserVisible}
-                tabs={browserTabs}
-                activeTabId={browserActiveId}
-                labels={resolvedLabels}
-                sandbox={resolvedFileBrowser?.sandbox}
-                onTabChange={(id) => {
-                  setBrowserActiveId(id);
-                }}
-                onCloseTab={closeBrowserTab}
-                onClose={closeBrowser}
-                onOpenExternal={(tab) => openExternalUrl(tab.url)}
-              />
+              {(() => {
+                const FileBrowserComponent =
+                  config.components.FileBrowser ?? DeliverableBrowser;
+                return (
+                  <FileBrowserComponent
+                    open={browserVisible}
+                    tabs={browserTabs}
+                    activeTabId={browserActiveId}
+                    labels={resolvedLabels}
+                    sandbox={resolvedFileBrowser?.sandbox}
+                    renderPreview={resolvedFileBrowser?.renderPreview}
+                    onTabChange={(id) => {
+                      setBrowserActiveId(id);
+                    }}
+                    onCloseTab={closeBrowserTab}
+                    onClose={closeBrowser}
+                    onOpenExternal={(tab) => openExternalUrl(tab.url)}
+                  />
+                );
+              })()}
             </div>
           ) : null}
         </div>

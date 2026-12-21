@@ -33,6 +33,7 @@ const server = await createServer({
   logLevel: "silent",
 });
 const sdk = await server.ssrLoadModule("/src/index.ts");
+const hibo = await server.ssrLoadModule("/src/entries/hibo.ts");
 
 after(async () => {
   await server.close();
@@ -503,6 +504,71 @@ test("Markdown deliverable links open the browser viewer; external links are lef
   await view.unmount();
 });
 
+test("custom link schemes and custom preview renderer are supported", async () => {
+  const view = mount(null);
+  const model = sdk.createTimelineModel([
+    {
+      kind: "assistant",
+      id: "a-custom",
+      status: "completed",
+      blocks: [
+        {
+          kind: "text",
+          id: "t-custom",
+          text: "[产物](artifact://out/app.html)",
+        },
+        {
+          kind: "deliverables",
+          id: "d-custom",
+          items: [
+            {
+              id: "f-custom",
+              name: "app.html",
+              path: "out/app.html",
+              previewUrl: "/preview/app.html",
+            },
+          ],
+        },
+      ],
+    },
+  ]);
+  await view.render(
+    React.createElement(
+      sdk.TimelineProvider,
+      {
+        locale: "en",
+        fileBrowser: {
+          enabled: true,
+          linkSchemes: ["artifact"],
+          resolveLink: () => ({
+            url: "/preview/app.html",
+            title: "app.html",
+            path: "out/app.html",
+          }),
+          renderPreview: ({ tab }) =>
+            React.createElement(
+              "div",
+              { "data-custom-preview": "true" },
+              `CUSTOM:${tab.title}`,
+            ),
+        },
+      },
+      React.createElement(sdk.Timeline, { model }),
+    ),
+  );
+  await settle();
+  const link = Array.from(view.container.querySelectorAll("a[href]")).find(
+    (anchor) => anchor.textContent?.includes("产物"),
+  );
+  await click(link);
+  await settle();
+  const browser = view.container.querySelector('[data-timeline-browser="true"]');
+  assert.ok(browser);
+  assert.ok(view.container.querySelector('[data-custom-preview="true"]'));
+  assert.equal(browser.querySelector("iframe"), null);
+  await view.unmount();
+});
+
 test("legacy components use localized labels", async () => {
   const view = mount(null);
   await view.render(
@@ -512,12 +578,12 @@ test("legacy components use localized labels", async () => {
       React.createElement(
         "div",
         null,
-        React.createElement(sdk.ThinkingBlock, {
+        React.createElement(hibo.ThinkingBlock, {
           text: "thinking text",
           streaming: false,
         }),
         React.createElement(sdk.EmptyState),
-        React.createElement(sdk.ToolStatus, { state: "running" }),
+        React.createElement(hibo.ToolStatus, { state: "running" }),
       ),
     ),
   );

@@ -15,6 +15,7 @@ import {
   type TimelineStoreOptions,
 } from "../core/timeline-store.ts";
 import { createHiboDeliverableTracker } from "./hibo-deliverables.ts";
+import type { TimelineAdapter } from "../core/timeline-adapter.ts";
 
 export interface HiboAdapterOptions {
   store?: TimelineStore;
@@ -22,7 +23,7 @@ export interface HiboAdapterOptions {
   onFlush?: () => void;
 }
 
-export interface HiboAdapter {
+export interface HiboAdapter extends TimelineAdapter<TurnEvent> {
   readonly store: TimelineStore;
   push(event: TurnEvent): void;
   pushMany(events: TurnEvent[]): void;

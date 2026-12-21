@@ -106,10 +106,14 @@ for await (const event of hiboEvents) adapter.push(event);
 </TimelineProvider>;
 ```
 
-旧版 API 继续可用：
+旧版 hibo API 与组件已迁移到适配器入口（根入口只保留通用 API）：
 
 ```tsx
-import { Conversation, applyTranscriptEvent, createTranscript } from "hibo-dialogue-ui";
+import {
+  Conversation,
+  applyTranscriptEvent,
+  createTranscript,
+} from "hibo-dialogue-ui/hibo";
 import "hibo-dialogue-ui/style.css";
 ```
 
