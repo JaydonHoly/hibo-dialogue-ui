@@ -668,12 +668,10 @@ export function Composer({
             </button>
           ) : null}
           <span className="flex-1" />
+          {showConfigControl ? (
           <div
             ref={menusRef}
-            className={cn(
-              "relative flex min-w-0 items-center justify-end",
-              !showConfigControl && "hidden",
-            )}
+            className="relative flex min-w-0 items-center justify-end"
           >
             <button
               className={cn(
@@ -902,6 +900,7 @@ export function Composer({
               </div>
             ) : null}
           </div>
+          ) : null}
           <button
             className={cn(
               "grid size-6 shrink-0 place-items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",

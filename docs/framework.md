@@ -195,12 +195,20 @@ adapter.dispose();
 
 ## 12. 测试
 
-现有测试覆盖：
+测试分为核心与组件两层：
 
-- hibo 事件投影兼容层
-- 中立模型转换
-- store 订阅/版本/批处理
-- adapter flush/reset
-- labels locale 与覆盖
+- 核心（node:test）：
+  - hibo 事件投影兼容层
+  - 中立模型转换
+  - store 订阅/版本/批处理
+  - adapter flush/reset
+  - labels locale 与覆盖、英文文案无硬编码中文校验
+- 组件（node:test + jsdom + Vite SSR）：
+  - `Timeline` 中立模型渲染、自定义工具/Block 渲染器、标签与交付物
+  - `TimelineChat` 订阅 `TimelineStore` 更新
+  - `Composer` 无模型控件时隐藏配置区、静态 mention 选择、`onSendPayload`
+  - `Composer` 异步 source loading 与结果
+  - 旧版 `ThinkingBlock / EmptyState / ToolStatus` 国际化
+- 视觉与运行时冒烟通过 demo 页面（`/#framework`）与浏览器验证
 
-可继续扩展组件级测试与视觉回归。
+测试命令：`npm test`（自动创建 jsdom、通过 Vite SSR 加载 TSX 源码）。
