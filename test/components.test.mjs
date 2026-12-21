@@ -152,7 +152,7 @@ test("Timeline renders neutral model with custom renderers, labels and blocks", 
 
   const text = view.container.textContent ?? "";
   assert.match(text, /Hello timeline/);
-  assert.match(text, /1 thinking · 2 tools/);
+  assert.match(text, /\$ echo hi/);
   assert.match(text, /TEXT:final answer/);
   assert.match(text, /CUSTOM_BLOCK/);
   assert.match(text, /report\.md/);
@@ -162,7 +162,7 @@ test("Timeline renders neutral model with custom renderers, labels and blocks", 
   const trigger = view.container.querySelector('button[aria-label="Steps"]');
   await click(trigger);
   assert.match(view.container.textContent ?? "", /CUSTOM:custom_tool/);
-  assert.match(view.container.textContent ?? "", /Thinking/);
+  assert.match(view.container.textContent ?? "", /deep thought/);
 
   await view.unmount();
 });
@@ -567,6 +567,74 @@ test("custom link schemes and custom preview renderer are supported", async () =
   assert.ok(view.container.querySelector('[data-custom-preview="true"]'));
   assert.equal(browser.querySelector("iframe"), null);
   await view.unmount();
+});
+
+test("activity fold shows the latest thinking/tool line and follows updates", async () => {
+  const store = sdk.createTimelineStore(
+    [
+      {
+        kind: "assistant",
+        id: "a-activity",
+        status: "running",
+        blocks: [
+          { kind: "thinking", id: "th-1", text: "先扫描 tests\n读取配置" },
+          {
+            kind: "tools",
+            id: "tools-1",
+            tools: [
+              {
+                id: "t-1",
+                name: "shell",
+                status: "ok",
+                args: { command: "npm test -- --coverage" },
+              },
+            ],
+          },
+          { kind: "text", id: "text-final", text: "最终回答" },
+        ],
+      },
+    ],
+    { batching: false },
+  );
+  const view = mount(null);
+  await view.render(
+    React.createElement(
+      sdk.TimelineProvider,
+      { locale: "en", labels: { processTitle: "Steps" } },
+      React.createElement(sdk.TimelineChat, { store }),
+    ),
+  );
+  let trigger = view.container.querySelector('button[aria-label="Steps"]');
+  assert.ok(trigger);
+  assert.match(trigger.textContent ?? "", /\$ npm test -- --coverage/);
+  assert.match(view.container.textContent ?? "", /最终回答/);
+  assert.doesNotMatch(view.container.textContent ?? "", /Completed/);
+  const ticker = view.container.querySelector(".hibo-activity-line");
+  assert.ok(ticker, "single-line activity ticker should exist");
+  await click(trigger);
+  assert.match(view.container.textContent ?? "", /先扫描 tests/);
+
+  await act(async () => {
+    store.updateEntry("a-activity", (entry) => ({
+      ...entry,
+      blocks: [
+        ...entry.blocks.slice(0, 2),
+        {
+          kind: "thinking",
+          id: "th-2",
+          text: "第一行旧内容\n正在分析覆盖率",
+          streaming: true,
+        },
+        ...entry.blocks.slice(2),
+      ],
+    }));
+  });
+  trigger = view.container.querySelector('button[aria-label="Steps"]');
+  assert.match(trigger.textContent ?? "", /正在分析覆盖率/);
+  assert.doesNotMatch(trigger.textContent ?? "", /\$ npm test/);
+  assert.doesNotMatch(trigger.textContent ?? "", /Completed/);
+  await view.unmount();
+  store.dispose();
 });
 
 test("legacy components use localized labels", async () => {

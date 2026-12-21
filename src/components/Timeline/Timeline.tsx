@@ -8,7 +8,6 @@ import {
 } from "@/components/base/message";
 import { Shimmer } from "@/components/base/shimmer";
 import { Markdown, type MarkdownProps } from "@/components/Conversation/Markdown";
-import { ThinkingBlock } from "@/components/Conversation/ThinkingBlock";
 import { UserMessage } from "@/components/Conversation/UserMessage";
 import { ShellTool, isShellTool } from "@/components/tools/ShellTool";
 import { ToolCall } from "@/components/tools/ToolCall";
@@ -27,11 +26,12 @@ import type {
   TimelineEntry,
   TimelineModel,
   TimelineSystemEntry,
-  TimelineThinkingBlock,
   TimelineTool,
   TimelineUserEntry,
 } from "../../core/timeline.ts";
 import { DeliverablesBlock } from "./DeliverablesBlock";
+import { ActivityTicker } from "./ActivityTicker.tsx";
+import { getLatestTimelineActivity } from "./activity.ts";
 import {
   TimelineConfigContext,
   useTimelineConfig,
@@ -84,31 +84,6 @@ function ToolView({
   );
 }
 
-function ThinkingView({
-  block,
-  context,
-  plain = true,
-}: {
-  block: TimelineThinkingBlock;
-  context: TimelineRenderContext;
-  plain?: boolean;
-}) {
-  const { config } = context;
-  if (config.components.Thinking) {
-    const CustomThinking = config.components.Thinking;
-    return <CustomThinking block={block} context={context} />;
-  }
-  return (
-    <div className={cn(config.classNames.thinking)}>
-      <ThinkingBlock
-        text={block.text}
-        streaming={Boolean(block.streaming)}
-        plain={plain}
-      />
-    </div>
-  );
-}
-
 function formatElapsed(milliseconds: number): string {
   const total = Math.max(0, Math.floor(milliseconds / 1000));
   const minutes = Math.floor(total / 60);
@@ -142,101 +117,93 @@ function TimelineRunningStatus({
   );
 }
 
-function latestProcessStatus(
-  blocks: TimelineProcessBlock[],
-  context: TimelineRenderContext,
-) {
-  const { labels } = context;
-  for (let index = blocks.length - 1; index >= 0; index -= 1) {
-    const block = blocks[index];
-    if (!block) continue;
-    if (block.kind === "thinking") {
-      if (block.streaming) {
-        return { active: true, failed: false, text: labels.thinkingInProgress };
-      }
-      continue;
+function ActivityHistoryBlock({
+  block,
+  context,
+  onLinkClick,
+}: {
+  block: TimelineBlock;
+  context: TimelineRenderContext;
+  onLinkClick?: MarkdownProps["onLinkClick"];
+}) {
+  const { config } = context;
+  if (block.kind === "thinking") {
+    if (config.components.Thinking) {
+      const CustomThinking = config.components.Thinking;
+      return <CustomThinking block={block} context={context} />;
     }
-    for (let toolIndex = block.tools.length - 1; toolIndex >= 0; toolIndex -= 1) {
-      const tool = block.tools[toolIndex];
-      if (tool?.status === "running") {
-        return {
-          active: true,
-          failed: false,
-          text: labels.executingTool(tool.name),
-        };
-      }
+    return (
+      <div
+        className={cn(
+          "whitespace-pre-wrap break-words rounded-md border border-border/40 bg-muted/20 px-2.5 py-2 text-xs leading-relaxed text-muted-foreground",
+          config.classNames.thinking,
+        )}
+      >
+        {block.text}
+        {block.streaming ? (
+          <span className="ml-0.5 inline-block h-3 w-1.5 animate-pulse bg-muted-foreground/60 align-middle" />
+        ) : null}
+      </div>
+    );
+  }
+  if (block.kind === "tools") {
+    if (config.components.Tools) {
+      const CustomTools = config.components.Tools;
+      return <CustomTools block={block} context={context} />;
     }
+    return (
+      <div className="space-y-1">
+        {block.tools.map((tool) => (
+          <div key={tool.id} className={cn(config.classNames.tool)}>
+            <ToolView tool={tool} context={context} plain />
+          </div>
+        ))}
+      </div>
+    );
   }
-  const tools = blocks.flatMap((block) => (block.kind === "tools" ? block.tools : []));
-  if (tools.length === 0) {
-    return { active: false, failed: false, text: labels.thinkingDone };
+  if (block.kind === "text") {
+    if (config.components.Text) {
+      const CustomText = config.components.Text;
+      return <CustomText block={block} context={context} />;
+    }
+    return (
+      <div
+        className={cn(
+          "text-[13px] leading-relaxed text-muted-foreground",
+          config.classNames.text,
+        )}
+      >
+        <Markdown
+          text={block.text}
+          streaming={Boolean(block.streaming)}
+          onLinkClick={onLinkClick}
+        />
+      </div>
+    );
   }
-  const last = tools[tools.length - 1];
-  if (last?.status === "error") {
-    return {
-      active: false,
-      failed: true,
-      text: labels.failed(last.code),
-    };
-  }
-  const failure = [...tools].reverse().find((tool) => tool.status === "error");
-  if (failure) {
-    return {
-      active: false,
-      failed: true,
-      text: labels.completedWithFailures(failure.code),
-    };
-  }
-  return { active: false, failed: false, text: labels.completed };
+  return null;
 }
 
-function DefaultProcess({
+function DefaultActivityFold({
   blocks,
   context,
+  onLinkClick,
 }: {
-  blocks: TimelineProcessBlock[];
+  blocks: TimelineBlock[];
   context: TimelineRenderContext;
+  onLinkClick?: MarkdownProps["onLinkClick"];
 }) {
   const { config, labels } = context;
-  const thinkingCount = blocks.filter((block) => block.kind === "thinking").length;
-  const toolCount = blocks.reduce(
-    (total, block) => total + (block.kind === "tools" ? block.tools.length : 0),
-    0,
+  const activity = useMemo(
+    () => getLatestTimelineActivity(blocks, config.toolActivityFormatter),
+    [blocks, config.toolActivityFormatter],
   );
-  const totalCount = thinkingCount + toolCount;
-  if (totalCount === 1) {
-    const single = blocks[0];
-    if (single?.kind === "thinking") {
-      return <ThinkingView block={single} context={context} plain={false} />;
-    }
-    if (single?.kind === "tools" && single.tools[0]) {
-      return (
-        <div className={cn(config.classNames.tool)}>
-          <ToolView tool={single.tools[0]} context={context} plain={false} />
-        </div>
-      );
-    }
-  }
-  const status = latestProcessStatus(blocks, context);
-  const [open, setOpen] = useState(status.active);
-  const lastActive = useRef(status.active);
-  const contentRef = useRef<HTMLDivElement | null>(null);
-  const stickRef = useRef(true);
-
-  useEffect(() => {
-    if (status.active !== lastActive.current) {
-      setOpen(status.active);
-      lastActive.current = status.active;
-    }
-  }, [status.active]);
-
-  useEffect(() => {
-    if (!status.active) return;
-    const element = contentRef.current;
-    if (element) element.scrollTop = element.scrollHeight;
-  }, [status.active, blocks]);
-
-  const summary = labels.processSummary(thinkingCount, toolCount);
+  const [open, setOpen] = useState(false);
+  if (!activity) return null;
+  const fallback =
+    activity.kind === "thinking" && !activity.text
+      ? labels.thinkingInProgress
+      : "";
   return (
     <Collapsible
       className={cn("group/process not-prose w-full", config.classNames.process)}
@@ -246,94 +213,67 @@ function DefaultProcess({
       <CollapsibleTrigger
         aria-label={labels.processTitle}
         className={cn(
-          "group/head flex w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/40",
+          "group/head flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/40",
           config.classNames.processHeader,
         )}
       >
-        <div className="flex min-w-0 items-center gap-2">
-          {status.active ? (
-            <span className="flex min-w-0 items-center gap-1.5">
-              <Spinner className="size-3 shrink-0 text-muted-foreground" />
-              <Shimmer
-                as="span"
-                className="truncate text-[12px] font-medium"
-                duration={1.8}
-              >
-                {status.text}
-              </Shimmer>
-            </span>
-          ) : (
-            <span
-              className={cn(
-                "truncate text-[12px] font-medium",
-                status.failed ? "text-destructive" : "text-emerald-600",
-              )}
-            >
-              {status.text}
-            </span>
-          )}
-          {summary ? (
-            <span className="hidden truncate text-[11px] text-muted-foreground/70 sm:inline">
-              · {summary}
-            </span>
-          ) : null}
-        </div>
-        <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground/50 opacity-0 transition-all group-hover/head:opacity-100 group-focus-within/head:opacity-100 group-data-[open]/process:rotate-90" />
+        <ActivityTicker activity={activity} fallback={fallback} />
+        <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground/40 transition-transform group-data-[open]/process:rotate-90" />
       </CollapsibleTrigger>
       <CollapsibleContent className="data-[closed]:fade-out-0 data-[closed]:slide-out-to-top-2 data-[open]:slide-in-from-top-2 outline-none data-[closed]:animate-out data-[open]:animate-in">
         <div
-          ref={contentRef}
-          onScroll={(event) => {
-            const element = event.currentTarget;
-            stickRef.current =
-              element.scrollHeight - element.clientHeight - element.scrollTop < 40;
-          }}
           className={cn(
-            "ml-2 mt-1 max-h-96 space-y-1 overflow-y-auto overscroll-contain border-l border-border/40 pb-1 pl-3 pr-1",
+            "ml-2 mt-1 max-h-96 space-y-1.5 overflow-y-auto overscroll-contain border-l border-border/40 pb-1 pl-3 pr-1",
             config.classNames.processContent,
           )}
         >
-          {blocks.map((block) =>
-            block.kind === "thinking" ? (
-              <ThinkingView key={block.id} block={block} context={context} plain />
-            ) : (
-              <div key={block.id} className="space-y-1">
-                {block.tools.map((tool) => (
-                  <div key={tool.id} className={cn(config.classNames.tool)}>
-                    <ToolView tool={tool} context={context} plain />
-                  </div>
-                ))}
-              </div>
-            ),
-          )}
+          {blocks.map((block) => (
+            <ActivityHistoryBlock
+              key={block.id}
+              block={block}
+              context={context}
+              onLinkClick={onLinkClick}
+            />
+          ))}
         </div>
       </CollapsibleContent>
     </Collapsible>
   );
 }
 
-type AssistantGroup =
-  | { kind: "process"; blocks: TimelineProcessBlock[] }
-  | { kind: "block"; block: TimelineBlock };
-
-function groupAssistantBlocks(blocks: TimelineBlock[]): AssistantGroup[] {
-  const groups: AssistantGroup[] = [];
-  let process: TimelineProcessBlock[] = [];
-  const flush = () => {
-    if (process.length === 0) return;
-    groups.push({ kind: "process", blocks: process });
-    process = [];
-  };
-  for (const block of blocks) {
-    if (block.kind === "thinking" || block.kind === "tools") {
-      process.push(block);
-    } else {
-      flush();
-      groups.push({ kind: "block", block });
+function splitAssistantBlocks(blocks: TimelineBlock[]): {
+  processBlocks: TimelineBlock[];
+  finalText: TimelineBlock | null;
+  trailingBlocks: TimelineBlock[];
+} {
+  let finalTextIndex = -1;
+  for (let index = blocks.length - 1; index >= 0; index -= 1) {
+    if (blocks[index]?.kind === "text") {
+      finalTextIndex = index;
+      break;
     }
   }
-  flush();
-  return groups;
+  const processBlocks: TimelineBlock[] = [];
+  const trailingBlocks: TimelineBlock[] = [];
+  blocks.forEach((block, index) => {
+    if (index === finalTextIndex) return;
+    if (block.kind === "deliverables" || block.kind === "custom") {
+      if (finalTextIndex === -1 || index > finalTextIndex) {
+        trailingBlocks.push(block);
+        return;
+      }
+    }
+    if (finalTextIndex === -1 || index < finalTextIndex) {
+      processBlocks.push(block);
+      return;
+    }
+    processBlocks.push(block);
+  });
+  return {
+    processBlocks,
+    finalText: finalTextIndex >= 0 ? blocks[finalTextIndex] ?? null : null,
+    trailingBlocks,
+  };
 }
 
 function renderAssistantBlock(
@@ -432,7 +372,16 @@ function DefaultAssistantEntry({
       ctrlKey: event.ctrlKey,
       shiftKey: event.shiftKey,
     });
-  const groups = useMemo(() => groupAssistantBlocks(entry.blocks), [entry.blocks]);
+  const { processBlocks, finalText, trailingBlocks } = useMemo(
+    () => splitAssistantBlocks(entry.blocks),
+    [entry.blocks],
+  );
+  const CustomProcess = config.components.Process;
+  const useCustomProcess =
+    Boolean(CustomProcess) &&
+    processBlocks.every(
+      (block) => block.kind === "thinking" || block.kind === "tools",
+    );
   const fullText = useMemo(
     () =>
       entry.blocks
@@ -458,36 +407,38 @@ function DefaultAssistantEntry({
           config.classNames.assistantEntry,
         )}
       >
-        {groups.map((group) => {
-          if (group.kind === "process") {
-            if (config.components.Process) {
-              const CustomProcess = config.components.Process;
-              return (
-                <CustomProcess
-                  key={group.blocks[0]?.id ?? "process"}
-                  blocks={group.blocks}
-                  context={context}
-                />
-              );
-            }
-            return (
-              <DefaultProcess
-                key={group.blocks[0]?.id ?? "process"}
-                blocks={group.blocks}
-                context={context}
-              />
-            );
-          }
-          return (
-            <div key={group.block.id}>
-              {renderAssistantBlock(
-                group.block as Exclude<TimelineBlock, TimelineProcessBlock>,
-                context,
-                handleLinkClick,
-              )}
-            </div>
-          );
-        })}
+        {processBlocks.length > 0 ? (
+          useCustomProcess && CustomProcess ? (
+            <CustomProcess
+              blocks={processBlocks as TimelineProcessBlock[]}
+              context={context}
+            />
+          ) : (
+            <DefaultActivityFold
+              blocks={processBlocks}
+              context={context}
+              onLinkClick={handleLinkClick}
+            />
+          )
+        ) : null}
+        {finalText ? (
+          <div key={finalText.id}>
+            {renderAssistantBlock(
+              finalText as Exclude<TimelineBlock, TimelineProcessBlock>,
+              context,
+              handleLinkClick,
+            )}
+          </div>
+        ) : null}
+        {trailingBlocks.map((block) => (
+          <div key={block.id}>
+            {renderAssistantBlock(
+              block as Exclude<TimelineBlock, TimelineProcessBlock>,
+              context,
+              handleLinkClick,
+            )}
+          </div>
+        ))}
         {entry.status === "running" ? (
           <TimelineRunningStatus createdAt={entry.createdAt} context={context} />
         ) : null}

@@ -166,6 +166,15 @@
   border-color: color-mix(in oklab, var(--border) 60%, transparent);
 }
 
+.hibo-activity-line {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.hibo-activity-line::-webkit-scrollbar {
+  display: none;
+}
+
 @media (min-width: 1024px) {
   .hibo-file-browser-pane {
     width: min(760px, 48%);

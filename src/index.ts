@@ -10,6 +10,15 @@ export { TimelineChat } from "./components/Timeline/TimelineChat.tsx";
 export { DeliverablesBlock } from "./components/Timeline/DeliverablesBlock.tsx";
 export { DeliverableBrowser } from "./components/Timeline/DeliverableBrowser.tsx";
 export {
+  formatToolActivity,
+  getLatestTimelineActivity,
+  latestTextLine,
+} from "./components/Timeline/activity.ts";
+export type {
+  TimelineLatestActivity,
+  TimelineToolActivityFormatter,
+} from "./components/Timeline/activity.ts";
+export {
   TimelineProvider,
   useTimelineConfig,
   useTimelineFileBrowser,

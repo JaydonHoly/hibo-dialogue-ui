@@ -143,6 +143,31 @@ adapter.dispose();
 />
 ```
 
+### 6.1 执行过程折叠行
+
+每个助手回合只渲染一个过程折叠行，默认折叠；折叠行永远单行展示**最新执行内容**：
+
+- 最新为思考块：提取思考文本最后一行，流式输出时实时更新
+- 最新为工具：显示工具执行语句，如 `$ npm test -- --coverage`、`read_file · src/app.ts`
+- 最新为过程内中间文本：显示其最后一行
+- 完成后不显示“执行完成”或数量摘要，只保留最后一条活动内容
+- 内容超出宽度时**不截断末尾**：单行视口自动横向滚动到最新结尾，保持旧内容向左移出
+- 悬停 tooltip 显示完整最新文本；点击折叠行展开完整历史（思考、工具、中间文本）
+- 最后一个正文块作为最终回答展示在折叠行之外，交付物/自定义块跟随其后
+- 工具语句可通过 `toolActivityFormatter(tool)` 自定义
+
+```tsx
+<TimelineProvider
+  toolActivityFormatter={(tool) =>
+    tool.name === "shell"
+      ? `$ ${String((tool.args as { command?: string })?.command ?? "")}`
+      : `${tool.name} · ${tool.id}`
+  }
+>
+  ...
+</TimelineProvider>
+```
+
 `TimelineChat` 处理头部、滚动跟随、加载更多触发、阻塞 Banner 与 Composer 布局；内部渲染使用 `Timeline`。
 
 ## 7. 文案与国际化

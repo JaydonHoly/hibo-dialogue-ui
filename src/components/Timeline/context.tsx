@@ -33,6 +33,7 @@ import {
   type DeliverableBrowserProps,
   type DeliverableBrowserTab,
 } from "./DeliverableBrowser.tsx";
+import type { TimelineToolActivityFormatter } from "./activity.ts";
 
 export interface TimelineRenderContext {
   entry: TimelineEntry;
@@ -216,6 +217,7 @@ export interface TimelineConfig {
     entry: TimelineEntry,
     context: TimelineRenderContext,
   ) => ReactNode | undefined;
+  toolActivityFormatter?: TimelineToolActivityFormatter;
   classNames: TimelineClassNames;
   slots: TimelineSlots;
   loadAttachment?: (artifact: string) => Promise<Blob>;
@@ -274,6 +276,7 @@ export function TimelineProvider({
   renderTool,
   renderBlock,
   renderEntry,
+  toolActivityFormatter,
   classNames,
   slots,
   loadAttachment,
@@ -488,6 +491,8 @@ export function TimelineProvider({
       renderTool: renderTool ?? parent?.renderTool,
       renderBlock: renderBlock ?? parent?.renderBlock,
       renderEntry: renderEntry ?? parent?.renderEntry,
+      toolActivityFormatter:
+        toolActivityFormatter ?? parent?.toolActivityFormatter,
       classNames: { ...parent?.classNames, ...classNames },
       slots: { ...parent?.slots, ...slots },
       loadAttachment:
@@ -514,6 +519,7 @@ export function TimelineProvider({
       renderTool,
       renderBlock,
       renderEntry,
+      toolActivityFormatter,
       classNames,
       slots,
       loadAttachment,
