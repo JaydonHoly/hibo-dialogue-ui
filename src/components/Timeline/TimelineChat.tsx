@@ -124,7 +124,7 @@ function TimelineChatView({
       {header}
       {banner}
       <section
-        className="min-h-0 flex-1 overflow-y-auto px-6"
+        className="hibo-timeline-scroll min-h-0 flex-1 overflow-y-auto px-6"
         id="timeline-scroll"
         aria-label={title || config.labels.emptyTitle}
         ref={scrollRef}
