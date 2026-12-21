@@ -290,7 +290,7 @@ export function Composer({
             {attachments.map((item) => (
               <span
                 className={cn(
-                  "inline-flex h-5 max-w-full items-center gap-1 rounded-md bg-muted/40 pl-1.5 pr-0.5 text-[10.5px] text-muted-foreground/85",
+                  "inline-flex h-5 max-w-full items-center gap-1 rounded-md bg-muted/40 pl-1.5 pr-0.5 text-[10.5px] text-muted-foreground/75",
                   item.error && "bg-destructive/10 text-destructive",
                 )}
                 key={item.id}
@@ -325,7 +325,7 @@ export function Composer({
         <textarea
           ref={textareaRef}
           rows={1}
-          className="block min-h-6 max-h-40 w-full resize-none bg-transparent px-1.5 py-0.5 text-[14px] leading-6 tracking-[0.003em] text-foreground outline-none placeholder:font-light placeholder:text-muted-foreground/55 disabled:cursor-not-allowed"
+          className="block min-h-6 max-h-40 w-full resize-none bg-transparent px-1.5 py-0.5 text-[14px] leading-6 tracking-[0.003em] text-foreground outline-none placeholder:font-light placeholder:text-muted-foreground/65 disabled:cursor-not-allowed"
           placeholder={placeholderText}
           aria-label="消息输入框"
           value={value}
@@ -342,7 +342,7 @@ export function Composer({
         <div className="mt-2 flex items-center gap-0.5">
           {onAttachFiles ? (
             <button
-              className="grid size-6 shrink-0 place-items-center rounded-md bg-muted/60 text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground/80 disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="grid size-6 shrink-0 place-items-center rounded-full bg-muted/55 text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground/80 disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               type="button"
               aria-label="添加附件"
               title="添加附件"
