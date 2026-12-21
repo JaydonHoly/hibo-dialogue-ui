@@ -644,7 +644,13 @@ export function Timeline({
   }
   if (model.entries.length === 0) {
     return (
-      <div className={cn("py-10", config.classNames.empty, className)}>
+      <div
+        className={cn(
+          "flex min-h-[55vh] items-center justify-center py-10",
+          config.classNames.empty,
+          className,
+        )}
+      >
         {config.slots.empty ?? (
           <div className="flex flex-col items-center gap-1.5 text-center">
             <div className="text-sm font-medium text-foreground/80">

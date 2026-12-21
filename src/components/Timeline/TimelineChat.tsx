@@ -76,16 +76,18 @@ function TimelineChatView({
     }
   }, [version]);
 
-  const header = config.slots.header ?? (
-    <header className="flex h-12 shrink-0 items-center justify-between border-b border-border/40 px-5">
-      <h1 className="truncate text-sm font-medium text-foreground/90">
-        {title ?? ""}
+  const header = config.slots.header ?? (title ? (
+    <header className="flex h-14 shrink-0 items-center justify-between px-6">
+      <h1 className="truncate text-[15px] font-medium tracking-tight text-foreground">
+        {title}
       </h1>
-      <span className="text-[11px] text-muted-foreground/60">
-        {status === "running" ? config.labels.runningElapsed : ""}
-      </span>
+      {status === "running" ? (
+        <span className="text-[11px] text-muted-foreground/60">
+          {config.labels.runningElapsed}
+        </span>
+      ) : null}
     </header>
-  );
+  ) : null);
 
   const banner = config.slots.banner ?? (
     status === "blocked" && blockedInfo ? (

@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState, type ReactNode, type UIEvent } from "react";
 import { Shimmer } from "@/components/base/shimmer";
+import { useTimelineLabels } from "@/components/Timeline/context";
 import {
   Collapsible,
   CollapsibleContent,
@@ -35,6 +36,7 @@ function ThinkingBlockView({
   icon?: ReactNode;
   plain?: boolean;
 }) {
+  const labels = useTimelineLabels();
   const [open, setOpen] = useState(false);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const stickRef = useRef(true);
@@ -85,10 +87,10 @@ function ThinkingBlockView({
             {icon ?? <ThinkingIcon className="size-3.5 shrink-0 text-muted-foreground" />}
             {streaming ? (
               <Shimmer as="span" className="font-medium" duration={1.8}>
-                思考中…
+                {labels.thinkingInProgress}
               </Shimmer>
             ) : (
-              <span className="font-medium">思考</span>
+              <span className="font-medium">{labels.thinking}</span>
             )}
           </div>
           <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground/50 opacity-0 transition-all group-hover/head:opacity-100 group-focus-within/head:opacity-100 group-data-[open]/thinking:rotate-90" />
@@ -120,10 +122,12 @@ function ThinkingBlockView({
           {icon ?? <ThinkingIcon className="size-3.5 shrink-0 text-muted-foreground" />}
           {streaming ? (
             <Shimmer as="span" className="text-[12px] font-medium" duration={1.8}>
-              思考中…
+              {labels.thinkingInProgress}
             </Shimmer>
           ) : (
-            <span className="text-[12px] font-medium text-muted-foreground">思考过程</span>
+            <span className="text-[12px] font-medium text-muted-foreground">
+              {labels.thinkingProcess}
+            </span>
           )}
         </div>
         <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[open]/thinking:rotate-90" />

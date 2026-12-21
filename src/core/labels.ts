@@ -58,6 +58,10 @@ export interface TimelineLabels {
   viewImage: (name: string) => string;
   expandAll: string;
   collapse: string;
+  toolRunning: string;
+  toolDone: string;
+  toolFailed: string;
+  noOutput: string;
 }
 
 const zhCN: TimelineLabels = {
@@ -125,6 +129,10 @@ const zhCN: TimelineLabels = {
   viewImage: (name) => `查看图片：${name}`,
   expandAll: "展开全部",
   collapse: "折叠",
+  toolRunning: "执行中",
+  toolDone: "已完成",
+  toolFailed: "失败",
+  noOutput: "（无输出）",
 };
 
 const en: TimelineLabels = {
@@ -194,6 +202,10 @@ const en: TimelineLabels = {
   viewImage: (name) => `View image: ${name}`,
   expandAll: "Expand all",
   collapse: "Collapse",
+  toolRunning: "Running",
+  toolDone: "Done",
+  toolFailed: "Failed",
+  noOutput: "(No output)",
 };
 
 export function resolveTimelineLabels(

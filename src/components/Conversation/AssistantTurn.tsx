@@ -6,6 +6,7 @@ import {
   MessageContent,
 } from "@/components/base/message";
 import { Shimmer } from "@/components/base/shimmer";
+import { useTimelineLabels } from "@/components/Timeline/context";
 import { Spinner } from "@/components/ui/spinner";
 import { ToolPanel } from "@/components/tools/ToolPanel";
 import { CheckIcon, CopyIcon } from "lucide-react";
@@ -22,6 +23,7 @@ function formatElapsed(milliseconds: number): string {
 }
 
 function TurnRunningStatus({ startedAt }: { startedAt: string | null }) {
+  const labels = useTimelineLabels();
   const fallbackStart = useRef(Date.now());
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -34,7 +36,7 @@ function TurnRunningStatus({ startedAt }: { startedAt: string | null }) {
     <div className="flex items-center gap-2 text-xs text-muted-foreground" aria-live="polite">
       <Spinner className="size-3.5" />
       <Shimmer className="font-medium" duration={1.8}>
-        执行中
+        {labels.runningElapsed}
       </Shimmer>
       <span className="tabular-nums">{formatElapsed(now - start)}</span>
     </div>
@@ -77,6 +79,7 @@ function AssistantTurnView({
   turn: TurnEntry;
   revision?: number;
 }) {
+  const labels = useTimelineLabels();
   const blocks = getTurnBlocks(turn);
   const groups = useMemo(() => groupTurnBlocks(blocks), [blocks]);
   const [copied, setCopied] = useState(false);
@@ -88,7 +91,7 @@ function AssistantTurnView({
     (part): part is string => Boolean(part),
   );
   const failureDetail = failureParts.length > 0 ? failureParts.join("：") : turn.end?.reason ?? "";
-  const failureText = failureDetail ? `失败：${failureDetail}` : "失败";
+  const failureText = failureDetail ? labels.failureDetail(failureDetail) : labels.failed(turn.end?.code);
 
   function renderProcessGroup(group: Extract<RenderGroup, { kind: "process" }>) {
     const thinkingCount = group.blocks.filter((block) => block.kind === "thinking").length;
@@ -145,12 +148,12 @@ function AssistantTurnView({
         {turn.status === "running" ? <TurnRunningStatus startedAt={turn.startedAt} /> : null}
         {turn.status === "blocked" ? (
           <div className="flex items-center gap-1.5 text-xs text-amber-700">
-            <span>已阻塞：{turn.blocked?.code || "blocked"}</span>
+            <span>{labels.blockedWithCode(turn.blocked?.code)}</span>
           </div>
         ) : null}
         {turn.status === "canceled" ? (
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span>已取消</span>
+            <span>{labels.canceled}</span>
           </div>
         ) : null}
         {turn.status === "failed" ? (
@@ -162,9 +165,9 @@ function AssistantTurnView({
       {turn.status === "completed" && fullText ? (
         <MessageActions className="opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
           <MessageAction
-            label={copied ? "已复制" : "复制"}
+            label={copied ? labels.copied : labels.copy}
             onClick={copyText}
-            tooltip={copied ? "已复制" : "复制回复"}
+            tooltip={copied ? labels.copied : labels.copyReply}
           >
             {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
           </MessageAction>

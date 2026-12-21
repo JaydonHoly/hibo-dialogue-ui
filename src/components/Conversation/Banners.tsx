@@ -1,4 +1,5 @@
 import { AlertTriangleIcon, RotateCcwIcon, XIcon } from "lucide-react";
+import { useTimelineLabels } from "@/components/Timeline/context";
 import type { BlockedInfo, SessionStatus } from "../../types.ts";
 
 export function Banners({
@@ -12,6 +13,7 @@ export function Banners({
   onCancel: () => void;
   onResume: () => void;
 }) {
+  const labels = useTimelineLabels();
   if (status !== "blocked") return null;
 
   return (
@@ -21,7 +23,7 @@ export function Banners({
         role="status"
       >
         <AlertTriangleIcon className="size-4 shrink-0 text-amber-600" />
-        <span className="shrink-0 font-medium">Turn 已阻塞</span>
+        <span className="shrink-0 font-medium">{labels.blockedWithCode(blockedInfo?.code)}</span>
         <code className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[11px]">
           {blockedInfo?.code || "blocked"}
         </code>
@@ -35,8 +37,8 @@ export function Banners({
         <button
           className="grid size-6 shrink-0 place-items-center rounded-md text-amber-800 transition-colors hover:bg-amber-100"
           type="button"
-          title="取消"
-          aria-label="取消阻塞的 Turn"
+          title={labels.cancel}
+          aria-label={labels.cancel}
           onClick={onCancel}
         >
           <XIcon className="size-3.5" />
@@ -44,12 +46,12 @@ export function Banners({
         <button
           className="flex h-6 shrink-0 items-center gap-1 rounded-md bg-amber-900 px-2 text-[11px] font-medium text-amber-50 transition-colors hover:bg-amber-800"
           type="button"
-          title="重试"
-          aria-label="重试阻塞的 Turn"
+          title={labels.retry}
+          aria-label={labels.retry}
           onClick={onResume}
         >
           <RotateCcwIcon className="size-3" />
-          重试
+          {labels.retry}
         </button>
       </div>
     </div>

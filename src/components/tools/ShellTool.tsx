@@ -3,6 +3,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { useTimelineLabels } from "@/components/Timeline/context";
 import { cn } from "@/lib/utils";
 import { ChevronRightIcon, SquareTerminalIcon } from "lucide-react";
 import { shellCommandOf } from "../../core/format.ts";
@@ -44,6 +45,7 @@ export function ShellTool({
   plain?: boolean;
   className?: string;
 }) {
+  const labels = useTimelineLabels();
   const command = shellCommandText(tool);
 
   return (
@@ -107,7 +109,7 @@ export function ShellTool({
                 {tool.preview}
               </pre>
             ) : (
-              <div className="text-muted-foreground/70">（无输出）</div>
+              <div className="text-muted-foreground/70">{labels.noOutput}</div>
             )
           ) : null}
           {tool.state === "fail" ? (

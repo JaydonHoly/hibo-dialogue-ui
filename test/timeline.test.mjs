@@ -134,3 +134,18 @@ test("timeline labels resolve locale and overrides", () => {
   assert.equal(en.processSummary(1, 1), "1 thinking · 1 tool");
   assert.deepEqual(createTimelineModel(), { entries: [], revision: 0 });
 });
+
+test("english timeline labels contain no hardcoded Chinese", () => {
+  const en = resolveTimelineLabels("en");
+  for (const [key, value] of Object.entries(en)) {
+    const samples =
+      typeof value === "string"
+        ? [value]
+        : typeof value === "function"
+          ? [value("sample"), value(0), value(2)]
+          : [];
+    for (const sample of samples) {
+      assert.doesNotMatch(String(sample), /[\u4e00-\u9fff]/, `${key} contains Chinese`);
+    }
+  }
+});

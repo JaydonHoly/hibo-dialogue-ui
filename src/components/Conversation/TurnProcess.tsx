@@ -1,5 +1,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { Shimmer } from "@/components/base/shimmer";
+import { useTimelineLabels } from "@/components/Timeline/context";
+import type { TimelineLabels } from "../../core/labels.ts";
 import {
   Collapsible,
   CollapsibleContent,
@@ -19,39 +21,47 @@ type ProcessStatus =
   | { kind: "thinking" | "running"; text: string }
   | { kind: "done" | "failed"; text: string };
 
-function latestStatus(blocks: ProcessBlock[]): ProcessStatus {
+function latestStatus(
+  blocks: ProcessBlock[],
+  labels: TimelineLabels,
+): ProcessStatus {
   for (let index = blocks.length - 1; index >= 0; index -= 1) {
     const block = blocks[index];
     if (!block) continue;
     if (block.kind === "thinking") {
-      if (block.streaming) return { kind: "thinking", text: "思考中…" };
+      if (block.streaming) {
+        return { kind: "thinking", text: labels.thinkingInProgress };
+      }
       continue;
     }
     for (let toolIndex = block.tools.length - 1; toolIndex >= 0; toolIndex -= 1) {
       const tool = block.tools[toolIndex];
       if (!tool) continue;
       if (tool.state === "running") {
-        return { kind: "running", text: `正在执行 ${toolDisplayName(tool.name)}` };
+        return {
+          kind: "running",
+          text: labels.executingTool(toolDisplayName(tool.name)),
+        };
       }
     }
   }
   const tools = blocks.flatMap((block) => (block.kind === "tools" ? block.tools : []));
-  if (tools.length === 0) return { kind: "done", text: "思考完成" };
+  if (tools.length === 0) return { kind: "done", text: labels.thinkingDone };
   const lastTool = tools[tools.length - 1];
   if (lastTool && lastTool.state === "fail") {
     return {
       kind: "failed",
-      text: lastTool.code ? `执行失败：${lastTool.code}` : "执行失败",
+      text: labels.failed(lastTool.code),
     };
   }
   const failure = [...tools].reverse().find((tool) => tool.state === "fail");
   if (failure) {
     return {
       kind: "failed",
-      text: failure.code ? `执行完成 · 有失败（${failure.code}）` : "执行完成 · 有失败",
+      text: labels.completedWithFailures(failure.code),
     };
   }
-  return { kind: "done", text: "执行完成" };
+  return { kind: "done", text: labels.completed };
 }
 
 function processBlocksEqual(left: ProcessBlock[], right: ProcessBlock[]): boolean {
@@ -107,7 +117,8 @@ function TurnProcessView({
       (block.kind === "thinking" && block.streaming) ||
       (block.kind === "tools" && block.tools.some((tool) => tool.state === "running")),
   );
-  const status = latestStatus(blocks);
+  const labels = useTimelineLabels();
+  const status = latestStatus(blocks, labels);
   const [open, setOpen] = useState(active);
   const lastActive = useRef(active);
   const contentRef = useRef<HTMLDivElement | null>(null);
@@ -148,12 +159,7 @@ function TurnProcessView({
     [],
   );
 
-  const summary = [
-    thinkingCount > 0 ? `${thinkingCount} 段思考` : null,
-    toolCount > 0 ? `${toolCount} 个工具` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const summary = labels.processSummary(thinkingCount, toolCount);
 
   return (
     <Collapsible
@@ -161,7 +167,10 @@ function TurnProcessView({
       open={open}
       onOpenChange={setOpen}
     >
-      <CollapsibleTrigger className="group/head flex w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/40">
+      <CollapsibleTrigger
+        aria-label={labels.processTitle}
+        className="group/head flex w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/40"
+      >
         <div className="flex min-w-0 items-center gap-2">
           {active ? (
             <span className="flex min-w-0 items-center gap-1.5">

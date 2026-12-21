@@ -2,6 +2,7 @@ import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { attachmentVisual } from "@/components/base/attachment-visual";
 import { ImageLightbox } from "@/components/base/image-lightbox";
 import { Message, MessageContent } from "@/components/base/message";
+import { useTimelineLabels } from "@/components/Timeline/context";
 import { cn } from "@/lib/utils";
 import { XIcon } from "lucide-react";
 import { attachmentView, type AttachmentView } from "../../core/format.ts";
@@ -53,6 +54,7 @@ function UserAttachmentCard({
   onOpenFile: (artifact: string) => void;
   onRemove?: () => void;
 }) {
+  const labels = useTimelineLabels();
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -126,7 +128,9 @@ function UserAttachmentCard({
         type="button"
         disabled={!canOpen}
         title={view.name}
-        aria-label={showImage ? `查看图片：${view.name}` : `打开附件：${view.name}`}
+        aria-label={
+          showImage ? labels.viewImage(view.name) : labels.openAttachment(view.name)
+        }
         onClick={() => {
           if (showImage) {
             if (url) onOpenImage(url, view.name);
@@ -165,8 +169,8 @@ function UserAttachmentCard({
         <button
           className="absolute right-1 top-1 z-10 grid size-5 place-items-center rounded-full border border-border bg-background text-muted-foreground opacity-0 shadow-sm transition-all hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover/attachment:opacity-100 group-focus-within/attachment:opacity-100"
           type="button"
-          title={`删除附件：${view.name}`}
-          aria-label={`删除附件：${view.name}`}
+          title={labels.removeAttachment(view.name)}
+          aria-label={labels.removeAttachment(view.name)}
           onClick={(event) => {
             event.stopPropagation();
             onRemove();
@@ -190,6 +194,7 @@ function UserMessageView({
   onRemoveAttachment?: (messageId: string, index: number, view: AttachmentView) => void;
   loadAttachment: (artifact: string) => Promise<Blob>;
 }) {
+  const labels = useTimelineLabels();
   const text = trimEdgeNewlines(entry.text);
   const attachments = entry.attachments
     .map((item) => attachmentView(item))
@@ -283,7 +288,7 @@ function UserMessageView({
               type="button"
               onClick={() => setExpanded(true)}
             >
-              展开全部
+              {labels.expandAll}
             </button>
           ) : null}
           {layout.collapsible && expanded ? (
@@ -292,7 +297,7 @@ function UserMessageView({
               type="button"
               onClick={() => setExpanded(false)}
             >
-              折叠
+              {labels.collapse}
             </button>
           ) : null}
         </MessageContent>

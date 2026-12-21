@@ -4,6 +4,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { useTimelineLabels } from "@/components/Timeline/context";
 import { cn } from "@/lib/utils";
 import { ChevronRightIcon, WrenchIcon } from "lucide-react";
 import type { ToolEntry } from "../../core/transcript.ts";
@@ -205,6 +206,7 @@ export function ToolCall({
   plain?: boolean;
   className?: string;
 }) {
+  const labels = useTimelineLabels();
   const { title, translated } = toolTitle(tool.name || "tool");
   const args = tool.args;
   const argEntries = isPlainObject(args) ? Object.entries(args) : [];
@@ -293,14 +295,14 @@ export function ToolCall({
           ) : null}
           {tool.state === "running" && !tool.output ? (
             <div className="flex items-center gap-1.5 text-muted-foreground">
-              <span>执行中</span>
+              <span>{labels.toolRunning}</span>
               <span className="inline-block h-3 w-1.5 animate-pulse bg-muted-foreground/60" />
             </div>
           ) : null}
           {tool.state === "ok" && (!tool.output || (tool.preview && tool.preview !== tool.output)) ? (
             <div className="animate-in fade-in-0 rounded-md bg-muted/50 px-2.5 py-2 duration-200">
               {result.kind === "empty" ? (
-                <span className="text-muted-foreground/70">（无输出）</span>
+                <span className="text-muted-foreground/70">{labels.noOutput}</span>
               ) : result.kind === "value" ? (
                 <ValueView value={result.value} />
               ) : (
@@ -313,7 +315,7 @@ export function ToolCall({
           {tool.state === "fail" ? (
             <div className="animate-in fade-in-0 space-y-1 rounded-md bg-destructive/10 px-2.5 py-2 text-destructive duration-200">
               {result.kind === "empty" ? (
-                <div>执行失败</div>
+                <div>{labels.toolFailed}</div>
               ) : result.kind === "value" ? (
                 <ValueView value={result.value} />
               ) : (
