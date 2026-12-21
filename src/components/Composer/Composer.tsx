@@ -106,7 +106,7 @@ export function Composer({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const menusRef = useRef<HTMLDivElement | null>(null);
   const discoverSeq = useRef(0);
-  const [menu, setMenu] = useState<"model" | "thinking" | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [models, setModels] = useState<ComposerModelOption[]>([]);
   const [modelsLoading, setModelsLoading] = useState(false);
   const [modelsError, setModelsError] = useState<string | null>(null);
@@ -153,13 +153,13 @@ export function Composer({
   }, [focusSignal]);
 
   useEffect(() => {
-    if (!menu) return;
+    if (!menuOpen) return;
     function onPointerDown(event: PointerEvent) {
       if (!(event.target instanceof Element)) return;
-      if (!menusRef.current?.contains(event.target)) setMenu(null);
+      if (!menusRef.current?.contains(event.target)) setMenuOpen(false);
     }
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setMenu(null);
+      if (event.key === "Escape") setMenuOpen(false);
     }
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
@@ -167,7 +167,7 @@ export function Composer({
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [menu]);
+  }, [menuOpen]);
 
   async function loadModels() {
     if (!onDiscoverModels) {
@@ -198,15 +198,15 @@ export function Composer({
     }
   }
 
-  function toggleMenu(next: "model" | "thinking") {
-    if (next === "model" && (!modelConfigured || !model)) {
+  function toggleMenu() {
+    if (!modelConfigured || !model) {
       onOpenSettings?.();
       return;
     }
-    const opening = menu !== next;
-    setMenu(opening ? next : null);
+    const opening = !menuOpen;
+    setMenuOpen(opening);
     setMenuError(null);
-    if (opening && next === "model") {
+    if (opening) {
       setModelsLoading(!onDiscoverModels);
       void loadModels();
     }
@@ -215,7 +215,7 @@ export function Composer({
   async function selectModel(id: string) {
     if (!onSwitchModel || busySwitching) return;
     if (id === model) {
-      setMenu(null);
+      setMenuOpen(false);
       return;
     }
     setSwitchingModel(id);
@@ -223,7 +223,7 @@ export function Composer({
     try {
       const result = await onSwitchModel(id);
       if (result.ok) {
-        setMenu(null);
+        setMenuOpen(false);
       } else {
         setMenuError(result.error ?? "切换模型失败");
       }
@@ -237,7 +237,7 @@ export function Composer({
   async function selectThinking(level: string) {
     if (!onSwitchThinking || busySwitching) return;
     if (level === thinking) {
-      setMenu(null);
+      setMenuOpen(false);
       return;
     }
     setSwitchingThinking(level);
@@ -245,7 +245,7 @@ export function Composer({
     try {
       const result = await onSwitchThinking(level);
       if (result.ok) {
-        setMenu(null);
+        setMenuOpen(false);
       } else {
         setMenuError(result.error ?? "切换思考深度失败");
       }
@@ -353,166 +353,150 @@ export function Composer({
             </button>
           ) : null}
           <span className="flex-1" />
-          <div ref={menusRef} className="flex min-w-0 items-center justify-end gap-0">
-            <div className="relative">
-              <button
+          <div ref={menusRef} className="relative flex min-w-0 items-center justify-end">
+            <button
+              className={cn(
+                "flex h-6 max-w-[260px] items-center gap-0.5 rounded-md px-1.5 text-[11px] text-muted-foreground/70 transition-colors hover:bg-muted/60 hover:text-foreground/80 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                menuOpen ? "bg-muted/60 text-foreground/75" : undefined,
+              )}
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              title={
+                modelConfigured && model
+                  ? `模型：${model} · 思考深度：${thinkingLabel}`
+                  : "配置模型"
+              }
+              disabled={busySwitching}
+              onClick={toggleMenu}
+            >
+              <span className="truncate text-muted-foreground/85">{modelLabel}</span>
+              <span className="px-0.5 text-muted-foreground/35">·</span>
+              <span className="shrink-0 text-muted-foreground/70">{thinkingLabel}</span>
+              <ChevronDownIcon
                 className={cn(
-                  "flex h-6 max-w-[200px] items-center gap-0.5 rounded-md px-1.5 text-[11px] text-muted-foreground/70 transition-colors hover:bg-muted/60 hover:text-foreground/80 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  menu === "model" ? "bg-muted/60 text-foreground/75" : undefined,
+                  "size-3 shrink-0 opacity-45 transition-transform",
+                  menuOpen && "rotate-180",
                 )}
-                type="button"
-                aria-haspopup="menu"
-                aria-expanded={menu === "model"}
-                title={modelConfigured && model ? `当前模型：${model}` : "配置模型"}
-                disabled={busySwitching}
-                onClick={() => toggleMenu("model")}
+              />
+            </button>
+            {menuOpen ? (
+              <div
+                className="absolute right-0 bottom-full z-50 mb-2 w-64 rounded-xl border border-border/70 bg-popover p-1 text-popover-foreground shadow-lg shadow-black/5"
+                role="menu"
               >
-                <span className="truncate text-muted-foreground/85">{modelLabel}</span>
-                <ChevronDownIcon
-                  className={cn(
-                    "size-3 shrink-0 opacity-45 transition-transform",
-                    menu === "model" && "rotate-180",
-                  )}
-                />
-              </button>
-              {menu === "model" ? (
-                <div
-                  className="absolute bottom-full right-0 z-50 mb-2 w-64 rounded-xl border border-border/70 bg-popover p-1 text-popover-foreground shadow-lg shadow-black/5"
-                  role="menu"
-                >
-                  <div className="flex items-center justify-between px-2 py-1">
-                    <span className="text-[11px] text-muted-foreground">选择模型</span>
-                    <button
-                      className="grid size-6 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40"
-                      type="button"
-                      aria-label="刷新模型列表"
-                      title="刷新模型列表"
-                      disabled={modelsLoading || switchingModel !== null}
-                      onClick={() => void loadModels()}
-                    >
-                      <RefreshCwIcon
-                        className={cn("size-3", modelsLoading && "animate-spin")}
-                      />
-                    </button>
+                <div className="flex items-center justify-between px-2 py-1">
+                  <span className="text-[11px] text-muted-foreground">模型</span>
+                  <button
+                    className="grid size-6 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40"
+                    type="button"
+                    aria-label="刷新模型列表"
+                    title="刷新模型列表"
+                    disabled={modelsLoading || switchingModel !== null}
+                    onClick={() => void loadModels()}
+                  >
+                    <RefreshCwIcon
+                      className={cn("size-3", modelsLoading && "animate-spin")}
+                    />
+                  </button>
+                </div>
+                {menuError ? (
+                  <div className="mx-1 mb-1 rounded-md bg-destructive/10 px-2 py-1 text-[11px] text-destructive">
+                    {menuError}
                   </div>
-                  {menuError ? (
-                    <div className="mx-1 mb-1 rounded-md bg-destructive/10 px-2 py-1 text-[11px] text-destructive">
-                      {menuError}
+                ) : null}
+                <div className="max-h-40 overflow-y-auto">
+                  {modelsLoading ? (
+                    <div className="flex items-center gap-2 px-2 py-3 text-xs text-muted-foreground">
+                      <Spinner className="size-3" />
+                      正在获取模型…
                     </div>
-                  ) : null}
-                  <div className="max-h-60 overflow-y-auto">
-                    {modelsLoading ? (
-                      <div className="flex items-center gap-2 px-2 py-3 text-xs text-muted-foreground">
-                        <Spinner className="size-3" />
-                        正在获取模型…
-                      </div>
-                    ) : modelsError ? (
-                      <div className="px-2 py-2 text-xs text-destructive">
-                        <div>{modelsError}</div>
-                        <button
-                          className="mt-1 text-muted-foreground underline-offset-2 hover:underline"
-                          type="button"
-                          onClick={() => void loadModels()}
-                        >
-                          重试
-                        </button>
-                      </div>
-                    ) : modelChoices.length === 0 ? (
-                      <div className="px-2 py-3 text-xs text-muted-foreground">暂无可用模型</div>
-                    ) : (
-                      modelChoices.map((id) => (
-                        <button
-                          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted disabled:opacity-50"
-                          type="button"
-                          role="menuitemradio"
-                          aria-checked={id === model}
-                          key={id}
-                          disabled={switchingModel !== null}
-                          onClick={() => void selectModel(id)}
-                        >
-                          <span className="min-w-0 flex-1 truncate">{id}</span>
-                          {switchingModel === id ? (
-                            <Spinner className="size-3" />
-                          ) : id === model ? (
-                            <CheckIcon className="size-3.5" />
-                          ) : null}
-                        </button>
-                      ))
-                    )}
-                  </div>
-                  {onOpenSettings ? (
-                    <>
-                      <div className="my-1 h-px bg-border/60" />
+                  ) : modelsError ? (
+                    <div className="px-2 py-2 text-xs text-destructive">
+                      <div>{modelsError}</div>
                       <button
-                        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        className="mt-1 text-muted-foreground underline-offset-2 hover:underline"
                         type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setMenu(null);
-                          onOpenSettings();
-                        }}
+                        onClick={() => void loadModels()}
                       >
-                        <SettingsIcon className="size-3.5" />
-                        模型设置…
+                        重试
                       </button>
-                    </>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-            <div className="relative">
-              <button
-                className={cn(
-                  "flex h-6 items-center gap-0.5 rounded-md px-1.5 text-[11px] text-muted-foreground/70 transition-colors hover:bg-muted/60 hover:text-foreground/80 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  menu === "thinking" ? "bg-muted/60 text-foreground/75" : undefined,
-                )}
-                type="button"
-                aria-haspopup="menu"
-                aria-expanded={menu === "thinking"}
-                title={`思考深度：${thinkingLabel}`}
-                disabled={busySwitching}
-                onClick={() => toggleMenu("thinking")}
-              >
-                <span className="text-muted-foreground/85">{thinkingLabel}</span>
-                <ChevronDownIcon
-                  className={cn(
-                    "size-3 shrink-0 opacity-45 transition-transform",
-                    menu === "thinking" && "rotate-180",
-                  )}
-                />
-              </button>
-              {menu === "thinking" ? (
-                <div
-                  className="absolute bottom-full right-0 z-50 mb-2 w-44 rounded-xl border border-border/70 bg-popover p-1 text-popover-foreground shadow-lg shadow-black/5"
-                  role="menu"
-                >
-                  <div className="px-2 py-1 text-[11px] text-muted-foreground">思考深度</div>
-                  {menuError ? (
-                    <div className="mx-1 mb-1 rounded-md bg-destructive/10 px-2 py-1 text-[11px] text-destructive">
-                      {menuError}
                     </div>
-                  ) : null}
-                  {thinkingOptions.map((option) => (
-                    <button
-                      className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted disabled:opacity-50"
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={option.value === thinking}
-                      key={option.value}
-                      disabled={busySwitching}
-                      onClick={() => void selectThinking(option.value)}
-                    >
-                      <span className="min-w-0 flex-1 truncate">{option.label}</span>
-                      {switchingThinking === option.value ? (
-                        <Spinner className="size-3" />
-                      ) : option.value === thinking ? (
-                        <CheckIcon className="size-3.5" />
-                      ) : null}
-                    </button>
-                  ))}
+                  ) : modelChoices.length === 0 ? (
+                    <div className="px-2 py-3 text-xs text-muted-foreground">暂无可用模型</div>
+                  ) : (
+                    modelChoices.map((id) => (
+                      <button
+                        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted disabled:opacity-50"
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={id === model}
+                        key={id}
+                        disabled={switchingModel !== null}
+                        onClick={() => void selectModel(id)}
+                      >
+                        <span className="min-w-0 flex-1 truncate">{id}</span>
+                        {switchingModel === id ? (
+                          <Spinner className="size-3" />
+                        ) : id === model ? (
+                          <CheckIcon className="size-3.5" />
+                        ) : null}
+                      </button>
+                    ))
+                  )}
                 </div>
-              ) : null}
-            </div>
+                <div className="my-1 h-px bg-border/60" />
+                <div className="px-2 py-1 text-[11px] text-muted-foreground">思考深度</div>
+                {thinkingOptions.length > 0 ? (
+                  <div className="grid grid-cols-3 gap-0.5 px-1 pb-1">
+                    {thinkingOptions.map((option) => (
+                      <button
+                        className={cn(
+                          "flex h-7 items-center justify-center gap-1 rounded-md px-1 text-xs transition-colors hover:bg-muted disabled:opacity-50",
+                          option.value === thinking
+                            ? "bg-muted/65 text-foreground"
+                            : "text-muted-foreground",
+                        )}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={option.value === thinking}
+                        key={option.value}
+                        disabled={busySwitching}
+                        onClick={() => void selectThinking(option.value)}
+                      >
+                        <span className="truncate">{option.label}</span>
+                        {switchingThinking === option.value ? (
+                          <Spinner className="size-3 shrink-0" />
+                        ) : option.value === thinking ? (
+                          <CheckIcon className="size-3 shrink-0" />
+                        ) : null}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="px-2 py-1.5 text-[11px] text-muted-foreground/70">
+                    暂无思考档位
+                  </div>
+                )}
+                {onOpenSettings ? (
+                  <>
+                    <div className="my-1 h-px bg-border/60" />
+                    <button
+                      className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onOpenSettings();
+                      }}
+                    >
+                      <SettingsIcon className="size-3.5" />
+                      模型设置…
+                    </button>
+                  </>
+                ) : null}
+              </div>
+            ) : null}
           </div>
           <button
             className={cn(
