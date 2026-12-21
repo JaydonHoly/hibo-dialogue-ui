@@ -76,6 +76,28 @@ function PreviewFrame({
 export function HtmlPreview({ code, isIncomplete = false }: HtmlPreviewProps) {
   const [showCode, setShowCode] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const previewRef = useRef<HTMLDivElement | null>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const element = previewRef.current;
+    if (!element) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "300px" },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     if (!expanded) return;
@@ -88,6 +110,7 @@ export function HtmlPreview({ code, isIncomplete = false }: HtmlPreviewProps) {
 
   return (
     <div
+      ref={previewRef}
       className="group not-prose relative my-2"
       data-streamdown="html-preview"
     >
@@ -121,13 +144,15 @@ export function HtmlPreview({ code, isIncomplete = false }: HtmlPreviewProps) {
         <div className="flex h-32 items-center justify-center text-xs text-muted-foreground">
           正在生成 HTML…
         </div>
-      ) : (
+      ) : visible ? (
         <PreviewFrame
           autoHeight
           className="min-h-16 transition-[height] duration-150"
           code={code}
           title="HTML 预览"
         />
+      ) : (
+        <div className="h-24 animate-pulse rounded-lg bg-muted/30" aria-hidden="true" />
       )}
       {expanded
         ? createPortal(

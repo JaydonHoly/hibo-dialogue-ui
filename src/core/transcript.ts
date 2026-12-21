@@ -27,6 +27,8 @@ export interface TurnEntry {
   triggerMessageId: string | null;
   startedAt: string | null;
   status: "running" | "blocked" | "completed" | "canceled" | "failed" | "idle";
+  /** 每次事件改写后递增，供 UI 做增量 memo 与 blocks 缓存 */
+  revision?: number;
   tools: ToolEntry[];
   texts: Record<string, string>;
   reasonings: Record<string, string>;
@@ -74,6 +76,7 @@ function ensureTurn(
       triggerMessageId: null,
       startedAt: timestamp,
       status: "running",
+      revision: 0,
       tools: [],
       texts: {},
       reasonings: {},
@@ -91,6 +94,10 @@ function markTurnActive(turn: TurnEntry): void {
   if (turn.end) return;
   turn.status = "running";
   turn.blocked = null;
+}
+
+function bumpRevision(turn: TurnEntry): void {
+  turn.revision = (turn.revision ?? 0) + 1;
 }
 
 function turnIdOf(event: TurnEvent): string | null {
@@ -209,6 +216,7 @@ export function applyTranscriptEvent(transcript: Transcript, event: TurnEvent): 
         turn.triggerMessageId = data.trigger_message_id;
       }
       markTurnActive(turn);
+      bumpRevision(turn);
       return;
     }
     case "model.committed": {
@@ -231,6 +239,7 @@ export function applyTranscriptEvent(transcript: Transcript, event: TurnEvent): 
         turn.streamingReasoning = null;
       }
       turn.streaming = null;
+      bumpRevision(turn);
       return;
     }
     case "model.delta": {
@@ -262,6 +271,7 @@ export function applyTranscriptEvent(transcript: Transcript, event: TurnEvent): 
           turn.streaming = { step, attempt, text: piece };
         }
       }
+      bumpRevision(turn);
       return;
     }
     case "tool.call": {
@@ -270,6 +280,7 @@ export function applyTranscriptEvent(transcript: Transcript, event: TurnEvent): 
       const turn = ensureTurn(transcript, turnId, event.ts ?? null);
       markTurnActive(turn);
       applyToolCall(turn, data);
+      bumpRevision(turn);
       return;
     }
     case "tool.output.delta": {
@@ -280,6 +291,7 @@ export function applyTranscriptEvent(transcript: Transcript, event: TurnEvent): 
       const turn = ensureTurn(transcript, turnId, event.ts ?? null);
       markTurnActive(turn);
       applyToolOutput(turn, data, text);
+      bumpRevision(turn);
       return;
     }
     case "tool.result": {
@@ -288,6 +300,7 @@ export function applyTranscriptEvent(transcript: Transcript, event: TurnEvent): 
       const turn = ensureTurn(transcript, turnId, event.ts ?? null);
       markTurnActive(turn);
       applyToolResult(turn, data);
+      bumpRevision(turn);
       return;
     }
     case "turn.blocked": {
@@ -302,6 +315,7 @@ export function applyTranscriptEvent(transcript: Transcript, event: TurnEvent): 
       };
       turn.streaming = null;
       turn.streamingReasoning = null;
+      bumpRevision(turn);
       return;
     }
     case "turn.ended": {
@@ -327,6 +341,7 @@ export function applyTranscriptEvent(transcript: Transcript, event: TurnEvent): 
       }
       turn.blocked = null;
       turn.streaming = null;
+      bumpRevision(turn);
       return;
     }
     default:
@@ -358,7 +373,20 @@ export type TurnBlock =
   | { kind: "text"; step: number; text: string; streaming: boolean }
   | { kind: "tools"; step: number; tools: ToolEntry[] };
 
+const blocksCache = new WeakMap<TurnEntry, { revision: number; blocks: TurnBlock[] }>();
+
 export function getTurnBlocks(turn: TurnEntry): TurnBlock[] {
+  if (typeof turn.revision === "number") {
+    const cached = blocksCache.get(turn);
+    if (cached && cached.revision === turn.revision) return cached.blocks;
+    const blocks = computeTurnBlocks(turn);
+    blocksCache.set(turn, { revision: turn.revision, blocks });
+    return blocks;
+  }
+  return computeTurnBlocks(turn);
+}
+
+function computeTurnBlocks(turn: TurnEntry): TurnBlock[] {
   const textByStep = new Map<number, string>();
   for (const [key, value] of Object.entries(turn.texts)) {
     const step = Number(key);
@@ -477,14 +505,18 @@ export function markBlockedTurnRunning(
   if (!turn) return null;
   turn.status = "running";
   turn.blocked = null;
+  bumpRevision(turn);
   return turn;
 }
 
 export function clearStreamingState(transcript: Transcript): void {
   for (const entry of transcript.entries) {
     if (entry.kind === "turn" && !entry.end) {
-      entry.streaming = null;
-      entry.streamingReasoning = null;
+      if (entry.streaming !== null || entry.streamingReasoning !== null) {
+        entry.streaming = null;
+        entry.streamingReasoning = null;
+        bumpRevision(entry);
+      }
     }
   }
 }

@@ -65,7 +65,7 @@ export function ShellTool({
       >
         <div className={cn("flex min-w-0 items-center", plain ? "gap-1.5" : "gap-2")}>
           <SquareTerminalIcon className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="truncate text-[13px] font-light tracking-tight">
+          <span className="truncate text-[12px] font-normal tracking-tight">
             {tool.name || "shell"}
           </span>
           <ToolStatus state={tool.state} />

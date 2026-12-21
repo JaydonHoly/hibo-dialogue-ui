@@ -114,7 +114,7 @@ export function Conversation({
           }
         }}
       >
-        <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6 py-4">
+        <div className="mx-auto flex w-full max-w-[760px] flex-col py-4">
           <Transcript
             transcript={transcript}
             loading={loading}

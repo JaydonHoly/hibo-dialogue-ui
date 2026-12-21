@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { attachmentVisual } from "@/components/base/attachment-visual";
 import { ImageLightbox } from "@/components/base/image-lightbox";
 import { Message, MessageContent } from "@/components/base/message";
@@ -55,9 +55,33 @@ function UserAttachmentCard({
 }) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const loaderRef = useRef(loadAttachment);
+  loaderRef.current = loadAttachment;
+  const [visible, setVisible] = useState(false);
   const isImage = view.kind === "image";
   const directSource = view.preview;
   const artifact = view.artifact;
+
+  useEffect(() => {
+    const element = containerRef.current;
+    if (!element) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "240px" },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     setUrl(null);
@@ -67,10 +91,10 @@ function UserAttachmentCard({
       setUrl(directSource);
       return;
     }
-    if (!artifact) return;
+    if (!artifact || !visible) return;
     let cancelled = false;
     let objectUrl: string | null = null;
-    void loadAttachment(artifact)
+    void loaderRef.current(artifact)
       .then((blob) => {
         if (cancelled) return;
         objectUrl = URL.createObjectURL(blob);
@@ -83,7 +107,7 @@ function UserAttachmentCard({
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [isImage, directSource, artifact, loadAttachment]);
+  }, [isImage, directSource, artifact, visible]);
 
   const hasSource = isImage && (directSource !== null || artifact !== null);
   const showImage = hasSource && !failed;
@@ -92,7 +116,7 @@ function UserAttachmentCard({
   const Glyph = visual.Icon;
 
   return (
-    <div className="group/attachment relative size-20">
+    <div ref={containerRef} className="group/attachment relative size-20">
       <button
         className={cn(
           "flex size-full flex-col items-center justify-center overflow-hidden rounded-lg border transition-all",
@@ -117,6 +141,7 @@ function UserAttachmentCard({
               className="size-full object-cover"
               src={url}
               alt={view.name}
+              loading="lazy"
               onError={() => setFailed(true)}
             />
           ) : (
@@ -154,7 +179,7 @@ function UserAttachmentCard({
   );
 }
 
-export function UserMessage({
+function UserMessageView({
   entry,
   onOpenAttachment,
   onRemoveAttachment,
@@ -177,20 +202,32 @@ export function UserMessage({
   useLayoutEffect(() => {
     const element = contentRef.current;
     if (!element) return;
+    let frame: number | null = null;
     const measure = () => {
       const height = element.scrollHeight;
-      const collapsible = countVisualLines(element) > 3;
+      // 高度不超过折叠阈值时无需遍历文本节点测行数，避免长历史里大量无谓布局计算
+      const collapsible = height > COLLAPSED_HEIGHT && countVisualLines(element) > 3;
       setLayout((previous) =>
         previous.height === height && previous.collapsible === collapsible
           ? previous
           : { height, collapsible },
       );
     };
+    const scheduleMeasure = () => {
+      if (frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        measure();
+      });
+    };
     measure();
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(scheduleMeasure);
     observer.observe(element);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
   }, [text]);
 
   useEffect(() => {
@@ -202,7 +239,7 @@ export function UserMessage({
   const collapsed = layout.collapsible && !expanded;
 
   return (
-    <Message className="gap-2" from="user">
+    <Message className="gap-2.5" from="user">
       {attachments.length > 0 ? (
         <div className="flex max-w-full flex-wrap justify-end gap-2">
           {attachments.map((view, index) => (
@@ -270,3 +307,5 @@ export function UserMessage({
     </Message>
   );
 }
+
+export const UserMessage = memo(UserMessageView);

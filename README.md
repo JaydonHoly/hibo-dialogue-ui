@@ -10,6 +10,7 @@
 - `ToolPanel` / `ShellTool` / `ToolCall` / `ToolStatus`：自有工具展示基础组件。`ShellTool` 展示 shell 等命令行工具（直接显示 `$ 命令`，输出按终端文本呈现并支持流式增量）；`ToolCall` 展示其他工具（中文工具名、参数拆成字段、结果与错误文本化，不展示 JSON）；`ToolPanel` 按工具名自动分流；`ToolStatus` 展示运行状态。
 - `EmptyState` / `Banners` / `ChatHeader`：空状态、阻塞横幅与标题。
 - `createTranscript` / `applyTranscriptEvent`：把事件流投影为时间轴条目；组件只消费投影结果。
+- `createTranscriptBatcher`：把高频 `model.delta` / `tool.output.delta` 按动画帧合并应用，减少宿主更新时间轴的次数。
 - `Message` / `MessageResponse` / `CodeBlock` / `Shimmer` 等可复用基础组件。
 - 内嵌 HarmonyOS Sans SC（Light / Regular）与主题样式。
 
@@ -36,6 +37,21 @@ for (const event of events) applyTranscriptEvent(transcript, event);
 ```
 
 组件 props 见 `src/components/Conversation/Conversation.tsx`。事件输入类型见 `src/types.ts`。附件预览通过 `loadAttachment` 回调由宿主提供，查看附件通过 `onOpenAttachment(artifact)` 回调由宿主实现；删除已添加的附件通过可选的 `onRemoveAttachment(messageId, index, view)` 回调由宿主处理。SDK 不发起网络请求。
+
+### 性能建议
+
+- 高频事件使用 `createTranscriptBatcher` 合批后再更新 `transcriptVersion`：
+
+```ts
+const batcher = createTranscriptBatcher(transcript, () => {
+  setTranscriptVersion((version) => version + 1);
+});
+for await (const event of stream) batcher.push(event);
+// 卸载时 batcher.dispose()
+```
+
+- SDK 内部已做：`TurnEntry.revision` 增量 memo（仅变化的 turn 重渲染）、`getTurnBlocks` 缓存、流式 Markdown 50ms 节流、滚动跟随 rAF 合并、Mermaid 动态 import、HTML iframe 与图片懒加载。
+- 宿主传入的回调（`onOpenAttachment`、`loadAttachment` 等）尽量用 `useCallback` 保持引用稳定，便于 `UserMessage` memo 生效。
 
 ## 字体与许可
 

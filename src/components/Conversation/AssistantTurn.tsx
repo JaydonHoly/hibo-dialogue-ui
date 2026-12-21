@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, memo, useEffect, useMemo, useRef, useState } from "react";
 import {
   Message,
   MessageAction,
@@ -70,9 +70,15 @@ function groupTurnBlocks(blocks: TurnBlock[]): RenderGroup[] {
   return groups;
 }
 
-export function AssistantTurn({ turn }: { turn: TurnEntry }) {
+function AssistantTurnView({
+  turn,
+  revision = 0,
+}: {
+  turn: TurnEntry;
+  revision?: number;
+}) {
   const blocks = getTurnBlocks(turn);
-  const groups = groupTurnBlocks(blocks);
+  const groups = useMemo(() => groupTurnBlocks(blocks), [blocks]);
   const [copied, setCopied] = useState(false);
   const fullText = blocks
     .filter((block) => block.kind === "text")
@@ -91,7 +97,7 @@ export function AssistantTurn({ turn }: { turn: TurnEntry }) {
       0,
     );
     if (thinkingCount + toolCount > 1) {
-      return <TurnProcess key={group.key} blocks={group.blocks} />;
+      return <TurnProcess key={group.key} blocks={group.blocks} revision={revision} />;
     }
     return (
       <Fragment key={group.key}>
@@ -123,7 +129,7 @@ export function AssistantTurn({ turn }: { turn: TurnEntry }) {
 
   return (
     <Message className="gap-2" from="assistant">
-      <MessageContent className="w-full max-w-full gap-3">
+      <MessageContent className="w-full max-w-full gap-5">
         {groups.map((group) =>
           group.kind === "text" ? (
             <div
@@ -167,3 +173,9 @@ export function AssistantTurn({ turn }: { turn: TurnEntry }) {
     </Message>
   );
 }
+
+export const AssistantTurn = memo(AssistantTurnView, (previous, next) => {
+  // 未传 revision 时（独立使用、未经过 Transcript）保持始终更新，避免原地变更漏刷
+  if (previous.revision === undefined || next.revision === undefined) return false;
+  return previous.revision === next.revision && previous.turn.turnId === next.turn.turnId;
+});

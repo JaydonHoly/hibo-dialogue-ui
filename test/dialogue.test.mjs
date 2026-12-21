@@ -16,6 +16,7 @@ import {
   shellCommandOf,
   stripWorkingDirectoryPrefix,
 } from "../src/core/format.ts";
+import { createTranscriptBatcher } from "../src/core/transcript-batcher.ts";
 
 function event(type, data = {}, options = {}) {
   return {
@@ -170,4 +171,31 @@ test("transcript projection appends tool output deltas and keeps final result", 
     event("tool.output.delta", { turn_id: "t4", step: 0, call_id: "c4", stream: "stdout", text: "late\n" }, { turnId: "t4" }),
   );
   assert.equal(turn.tools[0].output, "line1\nwarn\n");
+});
+
+test("transcript batcher coalesces high-frequency events into one flush", () => {
+  const transcript = createTranscript();
+  let flushes = 0;
+  const batcher = createTranscriptBatcher(transcript, () => {
+    flushes += 1;
+  });
+  batcher.push(event("message.accepted", { message_id: "m5", text: "hi" }));
+  batcher.push(event("turn.started", { trigger_message_id: "m5" }, { turnId: "t5" }));
+  batcher.push(
+    event("model.delta", { turn_id: "t5", step: 0, attempt: 1, text: "hello" }, { turnId: "t5" }),
+  );
+  batcher.push(
+    event("model.delta", { turn_id: "t5", step: 0, attempt: 1, text: " world" }, { turnId: "t5" }),
+  );
+  assert.equal(flushes, 0);
+  batcher.flush();
+  assert.equal(flushes, 1);
+
+  const turn = transcript.entries[1];
+  assert.equal(turn.streaming.text, "hello world");
+  assert.equal(typeof turn.revision, "number");
+
+  const blocks = getTurnBlocks(turn);
+  assert.equal(getTurnBlocks(turn), blocks);
+  batcher.dispose();
 });

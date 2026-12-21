@@ -46,7 +46,7 @@ export function Transcript({
   if (loading) return <TranscriptSkeleton />;
   if (transcript.entries.length === 0) return <EmptyState />;
   return (
-    <>
+    <div className="flex flex-col gap-8">
       {loadingOlder ? (
         <div className="flex animate-pulse flex-col gap-2 pb-1" aria-busy="true" aria-label="正在加载历史消息">
           <div className="h-3 w-1/3 rounded bg-muted" />
@@ -63,9 +63,13 @@ export function Transcript({
             loadAttachment={loadAttachment}
           />
         ) : (
-          <AssistantTurn key={`t-${entry.turnId}`} turn={entry} />
+          <AssistantTurn
+            key={`t-${entry.turnId}`}
+            revision={entry.revision ?? 0}
+            turn={entry}
+          />
         ),
       )}
-    </>
+    </div>
   );
 }

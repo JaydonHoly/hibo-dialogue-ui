@@ -1,15 +1,30 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useRef, useState, type ReactNode, type UIEvent } from "react";
 import { Shimmer } from "@/components/base/shimmer";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { Spinner } from "@/components/ui/spinner";
-import { cn } from "@/lib/utils";
-import { ChevronRightIcon, OrbitIcon } from "lucide-react";
+import { ChevronRightIcon } from "lucide-react";
 
-export function ThinkingBlock({
+function ThinkingIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 12c2.1-2.8 4.1-4.4 6.4-4.4a4.4 4.4 0 0 1 0 8.8c-2.3 0-4.3-1.6-6.4-4.4Zm0 0c-2.1 2.8-4.1 4.4-6.4 4.4a4.4 4.4 0 0 1 0-8.8c2.3 0 4.3 1.6 6.4 4.4Z" />
+    </svg>
+  );
+}
+
+function ThinkingBlockView({
   text,
   streaming,
   icon,
@@ -22,12 +37,41 @@ export function ThinkingBlock({
 }) {
   const [open, setOpen] = useState(false);
   const contentRef = useRef<HTMLDivElement | null>(null);
+  const stickRef = useRef(true);
+  const frameRef = useRef<number | null>(null);
+
+  function scheduleScroll() {
+    if (frameRef.current !== null) return;
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = null;
+      const element = contentRef.current;
+      if (element) element.scrollTop = element.scrollHeight;
+    });
+  }
 
   useEffect(() => {
-    if (!streaming || !open) return;
-    const element = contentRef.current;
-    if (element) element.scrollTop = element.scrollHeight;
+    if (open) {
+      stickRef.current = true;
+      if (streaming) scheduleScroll();
+    }
+  }, [open, streaming]);
+
+  useEffect(() => {
+    if (!streaming || !open || !stickRef.current) return;
+    scheduleScroll();
   }, [open, streaming, text]);
+
+  useEffect(
+    () => () => {
+      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+    },
+    [],
+  );
+
+  function handleScroll(event: UIEvent<HTMLDivElement>) {
+    const element = event.currentTarget;
+    stickRef.current = element.scrollHeight - element.clientHeight - element.scrollTop < 24;
+  }
 
   if (plain) {
     return (
@@ -37,15 +81,8 @@ export function ThinkingBlock({
         onOpenChange={setOpen}
       >
         <CollapsibleTrigger className="group/head flex w-full items-center justify-between gap-2 rounded-md px-0.5 py-1 text-left transition-colors hover:bg-muted/40">
-          <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
-            {icon ?? (
-              <OrbitIcon
-                className={cn(
-                  "size-3.5 shrink-0 text-muted-foreground",
-                  streaming && "animate-spin [animation-duration:3s]",
-                )}
-              />
-            )}
+          <div className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
+            {icon ?? <ThinkingIcon className="size-3.5 shrink-0 text-muted-foreground" />}
             {streaming ? (
               <Shimmer as="span" className="font-medium" duration={1.8}>
                 思考中…
@@ -59,6 +96,7 @@ export function ThinkingBlock({
         <CollapsibleContent className="data-[closed]:fade-out-0 data-[closed]:slide-out-to-top-2 data-[open]:slide-in-from-top-2 outline-none data-[closed]:animate-out data-[open]:animate-in">
           <div
             ref={contentRef}
+            onScroll={handleScroll}
             className="max-h-48 overflow-auto whitespace-pre-wrap break-words py-1 pl-[22px] pr-0.5 text-xs leading-relaxed text-muted-foreground"
           >
             {text}
@@ -79,21 +117,11 @@ export function ThinkingBlock({
     >
       <CollapsibleTrigger className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left">
         <div className="flex min-w-0 items-center gap-2">
-          {icon ?? (
-            <OrbitIcon
-              className={cn(
-                "size-3.5 shrink-0 text-muted-foreground",
-                streaming && "animate-spin [animation-duration:3s]",
-              )}
-            />
-          )}
+          {icon ?? <ThinkingIcon className="size-3.5 shrink-0 text-muted-foreground" />}
           {streaming ? (
-            <span className="flex items-center gap-2 text-[12px] text-muted-foreground">
-              <Spinner className="size-3 text-muted-foreground" />
-              <Shimmer as="span" className="font-medium" duration={1.8}>
-                思考中…
-              </Shimmer>
-            </span>
+            <Shimmer as="span" className="text-[12px] font-medium" duration={1.8}>
+              思考中…
+            </Shimmer>
           ) : (
             <span className="text-[12px] font-medium text-muted-foreground">思考过程</span>
           )}
@@ -103,6 +131,7 @@ export function ThinkingBlock({
       <CollapsibleContent className="data-[closed]:fade-out-0 data-[closed]:slide-out-to-top-2 data-[open]:slide-in-from-top-2 outline-none data-[closed]:animate-out data-[open]:animate-in">
         <div
           ref={contentRef}
+          onScroll={handleScroll}
           className="max-h-60 overflow-auto whitespace-pre-wrap break-words border-t border-border/50 px-3 py-2 text-xs leading-relaxed text-muted-foreground"
         >
           {text}
@@ -114,3 +143,5 @@ export function ThinkingBlock({
     </Collapsible>
   );
 }
+
+export const ThinkingBlock = memo(ThinkingBlockView);

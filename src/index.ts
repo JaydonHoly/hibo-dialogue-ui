@@ -47,6 +47,7 @@ export {
   getTurnTexts,
   markBlockedTurnRunning,
 } from "./core/transcript.ts";
+export { createTranscriptBatcher } from "./core/transcript-batcher.ts";
 export {
   attachmentLabel,
   attachmentView,
@@ -54,6 +55,7 @@ export {
   stripWorkingDirectoryPrefix,
 } from "./core/format.ts";
 
+export type { TranscriptBatcher } from "./core/transcript-batcher.ts";
 export type {
   TurnBlock,
   Transcript as TranscriptModel,

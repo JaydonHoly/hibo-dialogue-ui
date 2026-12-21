@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { Shimmer } from "@/components/base/shimmer";
 import {
   Collapsible,
@@ -7,7 +7,7 @@ import {
 } from "@/components/ui/collapsible";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
-import { ChevronRightIcon, ListTreeIcon } from "lucide-react";
+import { ChevronRightIcon } from "lucide-react";
 import type { TurnBlock } from "../../core/transcript.ts";
 import { ToolPanel } from "@/components/tools/ToolPanel";
 import { toolDisplayName } from "@/components/tools/ToolCall";
@@ -54,7 +54,49 @@ function latestStatus(blocks: ProcessBlock[]): ProcessStatus {
   return { kind: "done", text: "执行完成" };
 }
 
-export function TurnProcess({ blocks }: { blocks: ProcessBlock[] }) {
+function processBlocksEqual(left: ProcessBlock[], right: ProcessBlock[]): boolean {
+  if (left === right) return true;
+  if (left.length !== right.length) return false;
+  for (let index = 0; index < left.length; index += 1) {
+    const a = left[index];
+    const b = right[index];
+    if (!a || !b || a.kind !== b.kind || a.step !== b.step) return false;
+    if (a.kind === "thinking" && b.kind === "thinking") {
+      if (a.text !== b.text || a.streaming !== b.streaming) return false;
+      continue;
+    }
+    if (a.kind === "tools" && b.kind === "tools") {
+      if (a.tools.length !== b.tools.length) return false;
+      for (let toolIndex = 0; toolIndex < a.tools.length; toolIndex += 1) {
+        const lt = a.tools[toolIndex];
+        const rt = b.tools[toolIndex];
+        if (!lt || !rt) return false;
+        if (
+          lt.callId !== rt.callId ||
+          lt.name !== rt.name ||
+          lt.step !== rt.step ||
+          lt.state !== rt.state ||
+          lt.ok !== rt.ok ||
+          lt.code !== rt.code ||
+          lt.preview !== rt.preview ||
+          lt.output !== rt.output ||
+          lt.args !== rt.args
+        ) {
+          return false;
+        }
+      }
+    }
+  }
+  return true;
+}
+
+function TurnProcessView({
+  blocks,
+  revision = 0,
+}: {
+  blocks: ProcessBlock[];
+  revision?: number;
+}) {
   const thinkingCount = blocks.filter((block) => block.kind === "thinking").length;
   const toolCount = blocks.reduce(
     (total, block) => total + (block.kind === "tools" ? block.tools.length : 0),
@@ -70,6 +112,16 @@ export function TurnProcess({ blocks }: { blocks: ProcessBlock[] }) {
   const lastActive = useRef(active);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const stickRef = useRef(true);
+  const frameRef = useRef<number | null>(null);
+
+  function scheduleScroll() {
+    if (frameRef.current !== null) return;
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = null;
+      const element = contentRef.current;
+      if (element) element.scrollTop = element.scrollHeight;
+    });
+  }
 
   useEffect(() => {
     if (active !== lastActive.current) {
@@ -81,15 +133,20 @@ export function TurnProcess({ blocks }: { blocks: ProcessBlock[] }) {
   useEffect(() => {
     if (!active) return;
     stickRef.current = true;
-    const element = contentRef.current;
-    if (element) element.scrollTop = element.scrollHeight;
+    scheduleScroll();
   }, [active]);
 
   useEffect(() => {
     if (!active || !stickRef.current) return;
-    const element = contentRef.current;
-    if (element) element.scrollTop = element.scrollHeight;
-  }, [active, blocks]);
+    scheduleScroll();
+  }, [active, revision]);
+
+  useEffect(
+    () => () => {
+      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+    },
+    [],
+  );
 
   const summary = [
     thinkingCount > 0 ? `${thinkingCount} 段思考` : null,
@@ -106,18 +163,17 @@ export function TurnProcess({ blocks }: { blocks: ProcessBlock[] }) {
     >
       <CollapsibleTrigger className="group/head flex w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/40">
         <div className="flex min-w-0 items-center gap-2">
-          <ListTreeIcon className="size-3.5 shrink-0 text-muted-foreground" />
           {active ? (
             <span className="flex min-w-0 items-center gap-1.5">
               <Spinner className="size-3 shrink-0 text-muted-foreground" />
-              <Shimmer as="span" className="truncate text-[11px] font-medium" duration={1.8}>
+              <Shimmer as="span" className="truncate text-[12px] font-medium" duration={1.8}>
                 {status.text}
               </Shimmer>
             </span>
           ) : (
             <span
               className={cn(
-                "truncate text-[11px] font-medium",
+                "truncate text-[12px] font-medium",
                 status.kind === "failed" ? "text-destructive" : "text-emerald-600",
               )}
             >
@@ -140,7 +196,7 @@ export function TurnProcess({ blocks }: { blocks: ProcessBlock[] }) {
             stickRef.current =
               element.scrollHeight - element.clientHeight - element.scrollTop < 40;
           }}
-          className="ml-[15px] mt-1 max-h-96 space-y-1 overflow-y-auto overscroll-contain border-l border-border/40 pb-1 pl-3 pr-1"
+          className="ml-2 mt-1 max-h-96 space-y-1 overflow-y-auto overscroll-contain border-l border-border/40 pb-1 pl-3 pr-1"
         >
           {blocks.map((block) =>
             block.kind === "thinking" ? (
@@ -159,3 +215,8 @@ export function TurnProcess({ blocks }: { blocks: ProcessBlock[] }) {
     </Collapsible>
   );
 }
+
+export const TurnProcess = memo(
+  TurnProcessView,
+  (previous, next) => processBlocksEqual(previous.blocks, next.blocks),
+);

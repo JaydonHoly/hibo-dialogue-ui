@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { PlusIcon, XIcon } from "lucide-react";
@@ -35,6 +35,8 @@ function DraftTile({
   const view = attachmentView(item.attachment);
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const loaderRef = useRef(loadAttachment);
+  loaderRef.current = loadAttachment;
   const isImage = view?.kind === "image";
   const directSource = view?.preview ?? null;
   const artifact = view?.artifact ?? null;
@@ -47,10 +49,10 @@ function DraftTile({
       setUrl(directSource);
       return;
     }
-    if (!artifact || !loadAttachment) return;
+    if (!artifact || !loaderRef.current) return;
     let cancelled = false;
     let objectUrl: string | null = null;
-    void loadAttachment(artifact)
+    void loaderRef.current(artifact)
       .then((blob) => {
         if (cancelled) return;
         objectUrl = URL.createObjectURL(blob);
@@ -63,7 +65,7 @@ function DraftTile({
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [isImage, directSource, artifact, loadAttachment]);
+  }, [isImage, directSource, artifact]);
 
   if (!view) return null;
 
@@ -88,6 +90,7 @@ function DraftTile({
               className="size-full object-cover"
               src={url}
               alt={view.name}
+              loading="lazy"
               onError={() => setFailed(true)}
             />
           ) : (

@@ -19,15 +19,19 @@
   "files": [
     "dist",
     "src",
-    "public",
     "README.md"
   ],
+  "publishConfig": {
+    "registry": "https://nexus.bjgongruan.com/repository/npm-hosted/",
+    "access": "public"
+  },
   "engines": {
     "node": ">=22.18.0"
   },
   "scripts": {
     "dev": "vite",
     "build": "vite build && tsc -p tsconfig.build.json && node scripts/fix-font-urls.mjs",
+    "prepack": "npm run build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --test \"test/**/*.test.mjs\""
   },
@@ -43,6 +47,7 @@
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.94.0",
+    "mermaid": "^11.17.2",
     "motion": "^15.0.3",
     "shiki": "^4.6.1",
     "streamdown": "^2.8.3"
