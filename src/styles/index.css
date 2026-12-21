@@ -166,6 +166,10 @@
   border-color: color-mix(in oklab, var(--border) 60%, transparent);
 }
 
+.hibo-timeline-scroll {
+  scrollbar-gutter: stable;
+}
+
 .hibo-activity-line {
   scrollbar-width: none;
   -ms-overflow-style: none;
