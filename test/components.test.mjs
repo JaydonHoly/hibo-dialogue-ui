@@ -369,6 +369,75 @@ test("deliverable cards open the browser viewer and support tabs", async () => {
   await view.unmount();
 });
 
+test("deliverable cards render two per row with default open and dropdown actions", async () => {
+  const openedExternal = [];
+  const downloaded = [];
+  const alternate = [];
+  const view = mount(null);
+  const model = sdk.createTimelineModel([
+    {
+      kind: "assistant",
+      id: "a-actions",
+      status: "completed",
+      blocks: [
+        {
+          kind: "deliverables",
+          id: "d-actions",
+          items: [
+            { id: "a1", name: "report.html", path: "reports/report.html" },
+            { id: "a2", name: "chart.svg", path: "reports/chart.svg" },
+          ],
+        },
+      ],
+    },
+  ]);
+  await view.render(
+    React.createElement(
+      sdk.TimelineProvider,
+      {
+        locale: "en",
+        fileBrowser: { enabled: true },
+        onOpenDeliverableExternal: (item) => openedExternal.push(item.id),
+        onDownloadDeliverable: (item) => downloaded.push(item.id),
+        deliverableActions: [
+          {
+            id: "browser",
+            label: "Open in browser",
+            onSelect: (item) => alternate.push(item.id),
+          },
+        ],
+      },
+      React.createElement(sdk.Timeline, { model }),
+    ),
+  );
+  const group = view.container.querySelector('[role="group"]');
+  assert.ok(group?.className.includes("grid-cols-2"));
+  assert.equal(group.querySelectorAll("button").length, 6);
+
+  await click(
+    view.container.querySelector('button[aria-label="Open report.html with default app"]'),
+  );
+  assert.deepEqual(openedExternal, ["a1"]);
+
+  await click(view.container.querySelector('button[aria-label="More actions: report.html"]'));
+  const menu = view.container.querySelector('[role="menu"]');
+  assert.ok(menu);
+  const action = Array.from(menu.querySelectorAll('[role="menuitem"]')).find((button) =>
+    button.textContent?.includes("Open in browser"),
+  );
+  await click(action);
+  assert.deepEqual(alternate, ["a1"]);
+  assert.equal(view.container.querySelector('[role="menu"]'), null);
+
+  await click(view.container.querySelector('button[aria-label="More actions: report.html"]'));
+  const download = Array.from(
+    view.container.querySelectorAll('[role="menu"] [role="menuitem"]'),
+  ).find((button) => button.textContent?.includes("Download"));
+  await click(download);
+  assert.deepEqual(downloaded, ["a1"]);
+  await view.unmount();
+});
+
 test("Markdown deliverable links open the browser viewer; external links are left alone", async () => {
   const unresolved = [];
   const view = mount(null);

@@ -74,6 +74,11 @@ export interface TimelineLabels {
   browserLoadFailed: string;
   browserRetry: string;
   browserAddress: string;
+  openWithDefaultApp: string;
+  openDeliverableWithDefaultApp: (name: string) => string;
+  moreDeliverableActions: (name: string) => string;
+  download: string;
+  downloadDeliverable: (name: string) => string;
 }
 
 const zhCN: TimelineLabels = {
@@ -157,6 +162,11 @@ const zhCN: TimelineLabels = {
   browserLoadFailed: "预览加载失败",
   browserRetry: "重试",
   browserAddress: "预览地址",
+  openWithDefaultApp: "用默认应用打开",
+  openDeliverableWithDefaultApp: (name) => `用默认应用打开：${name}`,
+  moreDeliverableActions: (name) => `更多操作：${name}`,
+  download: "下载",
+  downloadDeliverable: (name) => `下载：${name}`,
 };
 
 const en: TimelineLabels = {
@@ -242,6 +252,11 @@ const en: TimelineLabels = {
   browserLoadFailed: "Preview failed to load",
   browserRetry: "Retry",
   browserAddress: "Preview address",
+  openWithDefaultApp: "Open with default app",
+  openDeliverableWithDefaultApp: (name) => `Open ${name} with default app`,
+  moreDeliverableActions: (name) => `More actions: ${name}`,
+  download: "Download",
+  downloadDeliverable: (name) => `Download ${name}`,
 };
 
 export function resolveTimelineLabels(

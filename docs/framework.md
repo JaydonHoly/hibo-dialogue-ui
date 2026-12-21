@@ -172,6 +172,25 @@ adapter.dispose();
 }
 ```
 
+交付物卡片默认两列网格排列。点击卡片主体在内嵌浏览器中预览；每张卡片尾部提供：
+
+- 默认应用打开按钮：`onOpenDeliverableExternal(item)`
+- 下拉菜单：`deliverableActions`（宿主可注入“在浏览器中打开 / 在文件资源管理器中显示 / 用其他应用打开”等工具）与 `onDownloadDeliverable(item)`
+
+```tsx
+<TimelineProvider
+  onOpenDeliverableExternal={(file) => openWithLocalDefaultApp(file)}
+  onDownloadDeliverable={(file) => downloadFile(file)}
+  deliverableActions={[
+    { id: "browser", label: "在浏览器中打开", onSelect: (file) => openInOsBrowser(file) },
+    { id: "reveal", label: "在文件资源管理器中显示", onSelect: (file) => revealFile(file) },
+    { id: "openWith", label: "用其他应用打开…", onSelect: (file) => openWithDialog(file) },
+  ]}
+>
+  ...
+</TimelineProvider>
+```
+
 通过 `onOpenDeliverable(item)` 回调处理打开/定位；支持 `components.Deliverables` 或 `renderBlock` 完全替换展示。
 
 `createHiboAdapter` 会自动识别文件工具事件：

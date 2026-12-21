@@ -1,8 +1,11 @@
 import { useMemo, useState } from "react";
 import {
+  AppWindowIcon,
   CheckIcon,
   CopyIcon,
+  ExternalLinkIcon,
   FolderIcon,
+  FolderOpenIcon,
   MessageSquareIcon,
   PlugIcon,
   SparklesIcon,
@@ -963,6 +966,30 @@ function FrameworkShowcase() {
           onOpenDeliverable={(item) =>
             setEvent(`onOpenDeliverable(${item.path ?? item.name})`)
           }
+          onOpenDeliverableExternal={(item) =>
+            setEvent(`用默认应用打开 ${item.name}`)
+          }
+          onDownloadDeliverable={(item) => setEvent(`下载 ${item.name}`)}
+          deliverableActions={[
+            {
+              id: "browser",
+              label: "在浏览器中打开",
+              icon: <ExternalLinkIcon className="size-3.5" />,
+              onSelect: (item) => setEvent(`在浏览器中打开 ${item.name}`),
+            },
+            {
+              id: "reveal",
+              label: "在文件资源管理器中显示",
+              icon: <FolderOpenIcon className="size-3.5" />,
+              onSelect: (item) => setEvent(`在文件资源管理器中显示 ${item.name}`),
+            },
+            {
+              id: "openWith",
+              label: "用其他应用打开…",
+              icon: <AppWindowIcon className="size-3.5" />,
+              onSelect: (item) => setEvent(`用其他应用打开 ${item.name}`),
+            },
+          ]}
           fileBrowser={{
             enabled: true,
             resolveUrl: (file) => file.previewUrl ?? "",

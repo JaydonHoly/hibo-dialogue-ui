@@ -1,3 +1,9 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  AppWindowIcon,
+  ChevronDownIcon,
+  DownloadIcon,
+} from "lucide-react";
 import { attachmentVisual } from "@/components/base/attachment-visual";
 import { cn } from "@/lib/utils";
 import { attachmentView } from "../../core/format.ts";
@@ -6,6 +12,9 @@ import {
   useTimelineFileBrowser,
   type TimelineRenderContext,
 } from "./context.tsx";
+
+const iconButtonClass =
+  "grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground/65 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function DeliverablesBlock({
   items,
@@ -17,12 +26,38 @@ export function DeliverablesBlock({
   className?: string;
 }) {
   const fileBrowser = useTimelineFileBrowser();
-  if (items.length === 0) return null;
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
   const { labels, config } = context;
+  const alternateActions = config.deliverableActions ?? [];
+  const hasDownload = Boolean(config.onDownloadDeliverable);
+  const hasMenu = alternateActions.length > 0 || hasDownload;
+  const hasDefaultOpen = Boolean(config.onOpenDeliverableExternal);
+
+  useEffect(() => {
+    if (!openMenuId) return;
+    function onPointerDown(event: PointerEvent) {
+      if (!(event.target instanceof Element)) return;
+      if (menuContainerRef.current?.contains(event.target)) return;
+      setOpenMenuId(null);
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpenMenuId(null);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [openMenuId]);
+
+  if (items.length === 0) return null;
+
   return (
     <div
       className={cn(
-        "not-prose flex flex-wrap gap-2",
+        "not-prose grid grid-cols-2 gap-2",
         config.classNames.deliverables,
         className,
       )}
@@ -30,20 +65,24 @@ export function DeliverablesBlock({
       aria-label={`${labels.deliverables} · ${labels.deliverablesCount(items.length)}`}
     >
       {items.map((item) => {
-          const view = attachmentView({
-            name: item.name,
-            artifact: item.artifact,
-            preview: item.preview,
-            media_type: item.mediaType,
-          });
-          const visual = view ? attachmentVisual(view) : null;
-          const Icon = visual?.Icon;
-          const isImage = view?.kind === "image" && Boolean(item.preview);
-          return (
+        const view = attachmentView({
+          name: item.name,
+          artifact: item.artifact,
+          preview: item.preview,
+          media_type: item.mediaType,
+        });
+        const visual = view ? attachmentVisual(view) : null;
+        const Icon = visual?.Icon;
+        const isImage = view?.kind === "image" && Boolean(item.preview);
+        const menuOpen = openMenuId === item.id;
+        return (
+          <div
+            className="group/deliverable relative flex min-w-0 items-stretch rounded-lg border border-border/50 bg-background transition-colors hover:border-border hover:bg-muted/20"
+            key={item.id}
+          >
             <button
-              className="group flex max-w-[220px] items-center gap-2 rounded-lg border border-border/50 bg-background px-2 py-1.5 text-left transition-colors hover:border-border hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-w-0 flex-1 items-center gap-2 rounded-l-lg px-2 py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               type="button"
-              key={item.id}
               title={item.path || item.name}
               aria-label={labels.openDeliverable(item.name)}
               onClick={() => {
@@ -55,7 +94,7 @@ export function DeliverablesBlock({
                 })();
               }}
             >
-              <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-md border border-border/50 bg-muted/35">
+              <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-md border border-border/50 bg-muted/35">
                 {isImage && item.preview ? (
                   <img
                     className="size-full object-cover"
@@ -64,7 +103,7 @@ export function DeliverablesBlock({
                     loading="lazy"
                   />
                 ) : Icon ? (
-                  <Icon className={cn("size-4.5", visual?.tone)} />
+                  <Icon className={cn("size-4", visual?.tone)} />
                 ) : null}
               </span>
               <span className="min-w-0 flex-1">
@@ -94,7 +133,107 @@ export function DeliverablesBlock({
                 ) : null}
               </span>
             </button>
-          );
+
+            {hasDefaultOpen || hasMenu ? (
+              <div
+                className="flex shrink-0 items-center gap-0.5 border-l border-border/40 pl-0.5 pr-1"
+                ref={menuOpen ? menuContainerRef : undefined}
+              >
+                {hasDefaultOpen ? (
+                  <button
+                    className={iconButtonClass}
+                    type="button"
+                    aria-label={labels.openDeliverableWithDefaultApp(item.name)}
+                    title={labels.openWithDefaultApp}
+                    onClick={() => {
+                      void Promise.resolve(
+                        config.onOpenDeliverableExternal?.(item),
+                      ).catch(() => {});
+                    }}
+                  >
+                    <AppWindowIcon className="size-3.5" />
+                  </button>
+                ) : null}
+                {hasMenu ? (
+                  <div className="relative">
+                    <button
+                      className={cn(
+                        "grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground/55 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        menuOpen && "bg-muted text-foreground",
+                      )}
+                      type="button"
+                      aria-label={labels.moreDeliverableActions(item.name)}
+                      title={labels.moreDeliverableActions(item.name)}
+                      aria-haspopup="menu"
+                      aria-expanded={menuOpen}
+                      onClick={() => {
+                        setOpenMenuId((current) =>
+                          current === item.id ? null : item.id,
+                        );
+                      }}
+                    >
+                      <ChevronDownIcon
+                        className={cn(
+                          "size-3 transition-transform",
+                          menuOpen && "rotate-180",
+                        )}
+                      />
+                    </button>
+                    {menuOpen ? (
+                      <div
+                        className="absolute bottom-full right-0 z-30 mb-1 min-w-[184px] rounded-lg border border-border/70 bg-popover p-1 text-popover-foreground shadow-lg shadow-black/5"
+                        role="menu"
+                        aria-label={labels.moreDeliverableActions(item.name)}
+                      >
+                        {alternateActions.map((action) => (
+                          <button
+                            className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[11.5px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            key={action.id}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              void Promise.resolve(action.onSelect(item)).catch(
+                                () => {},
+                              );
+                            }}
+                          >
+                            {action.icon ? (
+                              <span className="grid size-3.5 shrink-0 place-items-center opacity-75">
+                                {action.icon}
+                              </span>
+                            ) : null}
+                            <span className="truncate">{action.label}</span>
+                          </button>
+                        ))}
+                        {alternateActions.length > 0 && hasDownload ? (
+                          <div className="my-1 h-px bg-border/60" />
+                        ) : null}
+                        {hasDownload ? (
+                          <button
+                            className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[11.5px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            type="button"
+                            role="menuitem"
+                            aria-label={labels.downloadDeliverable(item.name)}
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              void Promise.resolve(
+                                config.onDownloadDeliverable?.(item),
+                              ).catch(() => {});
+                            }}
+                          >
+                            <DownloadIcon className="size-3.5 shrink-0 opacity-75" />
+                            <span>{labels.download}</span>
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        );
       })}
     </div>
   );

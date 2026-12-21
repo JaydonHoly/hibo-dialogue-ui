@@ -137,6 +137,13 @@ export interface TimelineFileBrowserConfig {
   sandbox?: string;
 }
 
+export interface TimelineDeliverableAction {
+  id: string;
+  label: string;
+  icon?: ReactNode;
+  onSelect: (item: TimelineDeliverable) => void | Promise<void>;
+}
+
 export interface TimelineFileBrowserController {
   enabled: boolean;
   open: boolean;
@@ -209,6 +216,9 @@ export interface TimelineConfig {
   onOpenAttachment?: (artifact: string) => void;
   onRemoveAttachment?: (id: string) => void;
   onOpenDeliverable?: (item: TimelineDeliverable) => void;
+  onOpenDeliverableExternal?: (item: TimelineDeliverable) => void | Promise<void>;
+  onDownloadDeliverable?: (item: TimelineDeliverable) => void | Promise<void>;
+  deliverableActions?: TimelineDeliverableAction[];
   fileBrowser?: TimelineFileBrowserConfig;
 }
 
@@ -264,6 +274,9 @@ export function TimelineProvider({
   onOpenAttachment,
   onRemoveAttachment,
   onOpenDeliverable,
+  onOpenDeliverableExternal,
+  onDownloadDeliverable,
+  deliverableActions,
   fileBrowser,
   children,
 }: TimelineConfigProps) {
@@ -478,6 +491,11 @@ export function TimelineProvider({
       onOpenAttachment: onOpenAttachment ?? parent?.onOpenAttachment,
       onRemoveAttachment: onRemoveAttachment ?? parent?.onRemoveAttachment,
       onOpenDeliverable: onOpenDeliverable ?? parent?.onOpenDeliverable,
+      onOpenDeliverableExternal:
+        onOpenDeliverableExternal ?? parent?.onOpenDeliverableExternal,
+      onDownloadDeliverable:
+        onDownloadDeliverable ?? parent?.onDownloadDeliverable,
+      deliverableActions: deliverableActions ?? parent?.deliverableActions,
       fileBrowser: resolvedFileBrowser,
     }),
     [
@@ -496,6 +514,9 @@ export function TimelineProvider({
       onOpenAttachment,
       onRemoveAttachment,
       onOpenDeliverable,
+      onOpenDeliverableExternal,
+      onDownloadDeliverable,
+      deliverableActions,
       resolvedFileBrowser,
     ],
   );

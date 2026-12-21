@@ -125,6 +125,7 @@ export type {
   TimelineFileBrowserController,
   TimelineFileBrowserLinkOptions,
   TimelineFileBrowserResolvedLink,
+  TimelineDeliverableAction,
 } from "./components/Timeline/context.tsx";
 export type {
   DeliverableBrowserProps,
