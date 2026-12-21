@@ -22,21 +22,14 @@ export function DeliverablesBlock({
   return (
     <div
       className={cn(
-        "not-prose rounded-xl border border-border/55 bg-muted/20 p-2.5",
+        "not-prose flex flex-wrap gap-2",
         config.classNames.deliverables,
         className,
       )}
+      role="group"
+      aria-label={`${labels.deliverables} · ${labels.deliverablesCount(items.length)}`}
     >
-      <div className="mb-2 flex items-center gap-2 px-0.5">
-        <span className="text-[12px] font-medium text-muted-foreground">
-          {labels.deliverables}
-        </span>
-        <span className="text-[11px] text-muted-foreground/60">
-          {labels.deliverablesCount(items.length)}
-        </span>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {items.map((item) => {
+      {items.map((item) => {
           const view = attachmentView({
             name: item.name,
             artifact: item.artifact,
@@ -102,8 +95,7 @@ export function DeliverablesBlock({
               </span>
             </button>
           );
-        })}
-      </div>
+      })}
     </div>
   );
 }
