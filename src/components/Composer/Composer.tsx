@@ -346,7 +346,8 @@ export function Composer({
               <PlusIcon className="size-3.5" />
             </button>
           ) : null}
-          <div ref={menusRef} className="flex min-w-0 items-center gap-0">
+          <span className="flex-1" />
+          <div ref={menusRef} className="flex min-w-0 items-center justify-end gap-0">
             <div className="relative">
               <button
                 className={cn(
@@ -370,7 +371,7 @@ export function Composer({
               </button>
               {menu === "model" ? (
                 <div
-                  className="absolute bottom-full left-0 z-50 mb-2 w-64 rounded-xl border border-border/70 bg-popover p-1 text-popover-foreground shadow-lg shadow-black/5"
+                  className="absolute bottom-full right-0 z-50 mb-2 w-64 rounded-xl border border-border/70 bg-popover p-1 text-popover-foreground shadow-lg shadow-black/5"
                   role="menu"
                 >
                   <div className="flex items-center justify-between px-2 py-1">
@@ -478,7 +479,7 @@ export function Composer({
               </button>
               {menu === "thinking" ? (
                 <div
-                  className="absolute bottom-full left-0 z-50 mb-2 w-44 rounded-xl border border-border/70 bg-popover p-1 text-popover-foreground shadow-lg shadow-black/5"
+                  className="absolute bottom-full right-0 z-50 mb-2 w-44 rounded-xl border border-border/70 bg-popover p-1 text-popover-foreground shadow-lg shadow-black/5"
                   role="menu"
                 >
                   <div className="px-2 py-1 text-[11px] text-muted-foreground">思考深度</div>
@@ -509,7 +510,6 @@ export function Composer({
               ) : null}
             </div>
           </div>
-          <span className="flex-1" />
           <button
             className={cn(
               "grid size-6 shrink-0 place-items-center rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
