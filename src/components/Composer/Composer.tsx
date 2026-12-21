@@ -116,8 +116,8 @@ export function Composer({
 
   const uploading = attachments.some((item) => item.uploading);
   const hasError = attachments.some((item) => item.error);
-  const readyCount = attachments.filter((item) => !item.uploading && !item.error).length;
-  const hasPayload = value.trim().length > 0 || readyCount > 0;
+  const hasInput = value.trim().length > 0;
+  const hasPayload = hasInput;
   const stops = running && !hasPayload;
   const disabledBase = disabled || blocked || !hostAvailable;
   const sendDisabled = stops
