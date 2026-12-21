@@ -4,10 +4,7 @@ import {
   useRef,
   type RefObject,
 } from "react";
-import { AlertTriangleIcon } from "lucide-react";
-import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
-import type { TimelineLatestActivity } from "./activity.ts";
 
 function scrollToLatest(element: HTMLElement | null): void {
   if (!element) return;
@@ -46,63 +43,38 @@ function useFollowLatest(
 }
 
 export function ActivityTicker({
-  activity,
-  fallback,
-  statusLabel,
-  separator,
+  text,
+  fullText,
+  running = false,
+  failed = false,
+  mono = false,
   className,
 }: {
-  activity: TimelineLatestActivity;
-  fallback: string;
-  statusLabel: string;
-  separator: string;
+  text: string;
+  fullText?: string;
+  running?: boolean;
+  failed?: boolean;
+  mono?: boolean;
   className?: string;
 }) {
-  const text = activity.text || fallback;
   const viewportRef = useFollowLatest(text);
-  const running = activity.status === "running" || activity.streaming;
-  const failed = activity.status === "error";
-  const fullLabel = `${statusLabel}${separator}${activity.fullText || text}`;
   return (
     <span
-      className="flex min-w-0 flex-1 items-center gap-1.5"
-      title={fullLabel}
+      ref={viewportRef}
+      className={cn(
+        "hibo-activity-line min-w-0 flex-1 overflow-x-auto whitespace-nowrap text-[13px] leading-5",
+        mono && "font-mono text-[12px]",
+        running
+          ? "text-foreground/85"
+          : failed
+            ? "text-destructive/90"
+            : "text-foreground/75",
+        className,
+      )}
+      title={fullText || text}
+      aria-label={fullText || text}
     >
-      {running ? (
-        <Spinner className="size-3 shrink-0 text-muted-foreground/70" />
-      ) : failed ? (
-        <AlertTriangleIcon className="size-3 shrink-0 text-destructive/80" />
-      ) : null}
-      <span
-        className={cn(
-          "shrink-0 whitespace-nowrap text-[12px] leading-5",
-          running
-            ? "text-foreground/80"
-            : failed
-              ? "text-destructive/90"
-              : "text-muted-foreground/85",
-        )}
-      >
-        {statusLabel}
-      </span>
-      <span className="shrink-0 text-[12px] leading-5 text-muted-foreground/35">
-        {separator}
-      </span>
-      <span
-        ref={viewportRef}
-        className={cn(
-          "hibo-activity-line min-w-0 flex-1 overflow-x-auto whitespace-nowrap text-[12px] leading-5",
-          running
-            ? "text-foreground/80"
-            : failed
-              ? "text-destructive/90"
-              : "text-muted-foreground",
-          className,
-        )}
-        aria-label={fullLabel}
-      >
-        <span className="inline-block whitespace-nowrap align-bottom">{text}</span>
-      </span>
+      <span className="inline-block whitespace-nowrap align-bottom">{text}</span>
     </span>
   );
 }

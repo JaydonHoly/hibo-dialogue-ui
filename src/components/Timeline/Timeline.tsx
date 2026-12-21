@@ -4,6 +4,8 @@ import {
   CheckIcon,
   ChevronRightIcon,
   CopyIcon,
+  MessageSquareIcon,
+  SparklesIcon,
 } from "lucide-react";
 import {
   Message,
@@ -148,6 +150,26 @@ function toolDetailsText(tool: TimelineTool): string {
   return joined.length > 4000 ? `${joined.slice(0, 4000)}…` : joined;
 }
 
+function activityLabelWidth(locale: string): string {
+  return locale === "en" ? "w-[7.75rem]" : "w-[5.25rem]";
+}
+
+function ActivityIcon({ activity }: { activity: TimelineLatestActivity }) {
+  if (activity.status === "running" || activity.streaming) {
+    return <Spinner className="size-3.5 text-muted-foreground/65" />;
+  }
+  if (activity.status === "error") {
+    return <AlertTriangleIcon className="size-3.5 text-destructive/80" />;
+  }
+  if (activity.kind === "thinking") {
+    return <SparklesIcon className="size-3.5 text-muted-foreground/45" />;
+  }
+  if (activity.kind === "text") {
+    return <MessageSquareIcon className="size-3.5 text-muted-foreground/40" />;
+  }
+  return <CheckIcon className="size-3.5 text-muted-foreground/40" />;
+}
+
 function HistoryToolRow({
   tool,
   context,
@@ -171,35 +193,41 @@ function HistoryToolRow({
   const statusLabel = getActivityStatusLabel(activity, labels);
   const details = useMemo(() => toolDetailsText(tool), [tool]);
   const hasDetails = Boolean(details);
-  const running = tool.status === "running";
   const failed = tool.status === "error";
+  const labelWidth = activityLabelWidth(config.locale);
+  const isShell = activity.category === "shell";
   return (
-    <div className={cn("-mx-2 rounded-md", config.classNames.tool)}>
+    <div className={cn("-mx-2 rounded-lg", config.classNames.tool)}>
       <button
-        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         type="button"
         aria-expanded={hasDetails ? open : undefined}
         onClick={() => {
           if (hasDetails) setOpen((value) => !value);
         }}
       >
-        {running ? (
-          <Spinner className="size-3 shrink-0 text-muted-foreground/70" />
-        ) : failed ? (
-          <AlertTriangleIcon className="size-3 shrink-0 text-destructive/80" />
-        ) : null}
+        <span className="grid h-5 w-3.5 shrink-0 place-items-center">
+          <ActivityIcon activity={activity} />
+        </span>
         <span
           className={cn(
-            "shrink-0 whitespace-nowrap text-[12px] leading-5",
-            failed ? "text-destructive/90" : "text-muted-foreground/70",
+            "shrink-0 whitespace-nowrap text-right text-[12px] font-medium leading-5",
+            labelWidth,
+            failed ? "text-destructive/90" : "text-muted-foreground/75",
           )}
         >
           {statusLabel}
         </span>
-        <span className="shrink-0 text-[12px] leading-5 text-muted-foreground/35">
+        <span className="shrink-0 text-[12px] leading-5 text-muted-foreground/30">
           {labels.activitySeparator}
         </span>
-        <span className="min-w-0 flex-1 truncate text-[12px] leading-5 text-foreground/80">
+        <span
+          className={cn(
+            "min-w-0 flex-1 truncate text-[13px] leading-5",
+            isShell && "font-mono text-[12px]",
+            failed ? "text-destructive/90" : "text-foreground/80",
+          )}
+        >
           {detail}
         </span>
         {hasDetails ? (
@@ -209,11 +237,13 @@ function HistoryToolRow({
               open && "rotate-90",
             )}
           />
-        ) : null}
+        ) : (
+          <span className="size-3.5 shrink-0" aria-hidden="true" />
+        )}
       </button>
       {hasDetails && open ? (
-        <div className="mx-2 mb-1 rounded-md bg-muted/40 px-2.5 py-2">
-          <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-muted-foreground">
+        <div className="mr-2 mb-2 ml-9 rounded-lg bg-muted/35 px-3 py-2">
+          <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-[11.5px] leading-relaxed text-muted-foreground">
             {details}
           </pre>
         </div>
@@ -240,19 +270,27 @@ function ActivityHistoryBlock({
     return (
       <div
         className={cn(
-          "-mx-2 flex items-start gap-1.5 rounded-md px-2 py-1.5",
+          "-mx-2 flex items-start gap-2 rounded-lg px-2 py-1.5",
           config.classNames.thinking,
         )}
       >
-        <span className="shrink-0 whitespace-nowrap text-[12px] leading-5 text-muted-foreground/70">
+        <span className="grid h-5 w-3.5 shrink-0 place-items-center">
+          <SparklesIcon className="size-3.5 text-muted-foreground/45" />
+        </span>
+        <span
+          className={cn(
+            "shrink-0 whitespace-nowrap text-right text-[12px] font-medium leading-5 text-muted-foreground/75",
+            activityLabelWidth(config.locale),
+          )}
+        >
           {block.streaming
             ? labels.historyThinkingRunning
             : labels.historyThinking}
         </span>
-        <span className="shrink-0 text-[12px] leading-5 text-muted-foreground/35">
+        <span className="shrink-0 text-[12px] leading-5 text-muted-foreground/30">
           {labels.activitySeparator}
         </span>
-        <div className="min-w-0 flex-1 whitespace-pre-wrap break-words text-[12px] leading-5 text-muted-foreground">
+        <div className="min-w-0 flex-1 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-muted-foreground">
           {block.text}
           {block.streaming ? (
             <span className="ml-0.5 inline-block h-3 w-1.5 animate-pulse bg-muted-foreground/60 align-middle" />
@@ -267,7 +305,7 @@ function ActivityHistoryBlock({
       return <CustomTools block={block} context={context} />;
     }
     return (
-      <div className="space-y-1.5">
+      <div className="space-y-0.5">
         {block.tools.map((tool) => {
           const hasCustom =
             Boolean(config.toolRenderers[tool.name]) ||
@@ -294,17 +332,25 @@ function ActivityHistoryBlock({
     return (
       <div
         className={cn(
-          "-mx-2 flex items-start gap-1.5 rounded-md px-2 py-1.5",
+          "-mx-2 flex items-start gap-2 rounded-lg px-2 py-1.5",
           config.classNames.text,
         )}
       >
-        <span className="shrink-0 whitespace-nowrap text-[12px] leading-5 text-muted-foreground/70">
+        <span className="grid h-5 w-3.5 shrink-0 place-items-center">
+          <MessageSquareIcon className="size-3.5 text-muted-foreground/40" />
+        </span>
+        <span
+          className={cn(
+            "shrink-0 whitespace-nowrap text-right text-[12px] font-medium leading-5 text-muted-foreground/75",
+            activityLabelWidth(config.locale),
+          )}
+        >
           {labels.historyModelOutput}
         </span>
-        <span className="shrink-0 text-[12px] leading-5 text-muted-foreground/35">
+        <span className="shrink-0 text-[12px] leading-5 text-muted-foreground/30">
           {labels.activitySeparator}
         </span>
-        <div className="min-w-0 flex-1 text-[13px] leading-relaxed text-foreground/80">
+        <div className="min-w-0 flex-1 text-[13px] leading-relaxed text-foreground/85">
           <Markdown
             text={block.text}
             streaming={Boolean(block.streaming)}
@@ -336,6 +382,9 @@ function DefaultActivityFold({
   const statusLabel = getActivityStatusLabel(activity, labels);
   const fallback =
     activity.kind === "thinking" && !activity.text ? "…" : "";
+  const content = activity.text || fallback;
+  const running = activity.status === "running" || activity.streaming;
+  const failed = activity.status === "error";
   return (
     <Collapsible
       className={cn("group/process not-prose w-full", config.classNames.process)}
@@ -345,22 +394,42 @@ function DefaultActivityFold({
       <CollapsibleTrigger
         aria-label={labels.processTitle}
         className={cn(
-          "group/head -mx-2 flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/40",
+          "group/head -mx-2 flex w-full items-start gap-2 rounded-lg px-2 py-2 text-left transition-colors hover:bg-muted/35",
           config.classNames.processHeader,
         )}
       >
+        <span className="grid h-5 w-3.5 shrink-0 place-items-center">
+          <ActivityIcon activity={activity} />
+        </span>
+        <span
+          className={cn(
+            "shrink-0 whitespace-nowrap text-right text-[12px] font-medium leading-5",
+            activityLabelWidth(config.locale),
+            running
+              ? "text-foreground/75"
+              : failed
+                ? "text-destructive/90"
+                : "text-muted-foreground/75",
+          )}
+        >
+          {statusLabel}
+        </span>
+        <span className="shrink-0 text-[12px] leading-5 text-muted-foreground/30">
+          {labels.activitySeparator}
+        </span>
         <ActivityTicker
-          activity={activity}
-          fallback={fallback}
-          statusLabel={statusLabel}
-          separator={labels.activitySeparator}
+          text={content}
+          fullText={activity.fullText || content}
+          running={running}
+          failed={failed}
+          mono={activity.kind === "tool" && activity.category === "shell"}
         />
-        <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground/40 transition-transform group-data-[open]/process:rotate-90" />
+        <ChevronRightIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground/40 transition-transform group-data-[open]/process:rotate-90" />
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div
           className={cn(
-            "mt-1 max-h-96 space-y-0.5 overflow-y-auto overscroll-contain pb-1",
+            "mt-1 space-y-0.5 border-t border-border/35 pt-1.5",
             config.classNames.processContent,
           )}
         >
