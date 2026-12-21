@@ -637,6 +637,96 @@ test("activity fold shows the latest thinking/tool line and follows updates", as
   store.dispose();
 });
 
+test("activity status prefixes describe thinking, reading and skill stages", async () => {
+  const view = mount(null);
+  const renderWithBlocks = (blocks, entryStatus = "completed") =>
+    view.render(
+      React.createElement(
+        sdk.TimelineProvider,
+        { locale: "en" },
+        React.createElement(sdk.Timeline, {
+          model: sdk.createTimelineModel([
+            { kind: "assistant", id: "a-status", status: entryStatus, blocks },
+          ]),
+        }),
+      ),
+    );
+  const triggerText = () => {
+    const trigger = view.container.querySelector(
+      'button[aria-label="Process"]',
+    );
+    assert.ok(trigger);
+    return trigger.textContent ?? "";
+  };
+
+  await renderWithBlocks([
+    { kind: "thinking", id: "th-done", text: "第一行\n先扫描 tests 目录" },
+  ]);
+  assert.match(triggerText(), /Analysis complete: 先扫描 tests 目录/);
+
+  await renderWithBlocks(
+    [
+      {
+        kind: "tools",
+        id: "read-running",
+        tools: [
+          {
+            id: "r1",
+            name: "read_file",
+            status: "running",
+            args: { path: "src/App.tsx" },
+          },
+        ],
+      },
+    ],
+    "running",
+  );
+  assert.match(triggerText(), /Reading file: src\/App\.tsx/);
+
+  await renderWithBlocks([
+    {
+      kind: "tools",
+      id: "read-done",
+      tools: [
+        {
+          id: "r2",
+          name: "read_file",
+          status: "ok",
+          args: { path: "src/App.tsx" },
+        },
+      ],
+    },
+  ]);
+  assert.match(triggerText(), /File read: src\/App\.tsx/);
+
+  await renderWithBlocks([
+    {
+      kind: "tools",
+      id: "skill-done",
+      tools: [
+        {
+          id: "s1",
+          name: "load_skill",
+          status: "ok",
+          args: { name: "hips-workspace-tools" },
+        },
+      ],
+    },
+  ]);
+  assert.match(triggerText(), /Skill loaded: hips-workspace-tools/);
+
+  await renderWithBlocks([
+    {
+      kind: "thinking",
+      id: "th-stream",
+      text: "正在分析最新内容",
+      streaming: true,
+    },
+  ], "running");
+  assert.match(triggerText(), /Analyzing request: 正在分析最新内容/);
+  await view.unmount();
+});
+
 test("legacy components use localized labels", async () => {
   const view = mount(null);
   await view.render(

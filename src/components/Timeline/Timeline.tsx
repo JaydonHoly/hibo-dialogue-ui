@@ -31,7 +31,10 @@ import type {
 } from "../../core/timeline.ts";
 import { DeliverablesBlock } from "./DeliverablesBlock";
 import { ActivityTicker } from "./ActivityTicker.tsx";
-import { getLatestTimelineActivity } from "./activity.ts";
+import {
+  getActivityStatusLabel,
+  getLatestTimelineActivity,
+} from "./activity.ts";
 import {
   TimelineConfigContext,
   useTimelineConfig,
@@ -200,10 +203,9 @@ function DefaultActivityFold({
   );
   const [open, setOpen] = useState(false);
   if (!activity) return null;
+  const statusLabel = getActivityStatusLabel(activity, labels);
   const fallback =
-    activity.kind === "thinking" && !activity.text
-      ? labels.thinkingInProgress
-      : "";
+    activity.kind === "thinking" && !activity.text ? "…" : "";
   return (
     <Collapsible
       className={cn("group/process not-prose w-full", config.classNames.process)}
@@ -217,7 +219,12 @@ function DefaultActivityFold({
           config.classNames.processHeader,
         )}
       >
-        <ActivityTicker activity={activity} fallback={fallback} />
+        <ActivityTicker
+          activity={activity}
+          fallback={fallback}
+          statusLabel={statusLabel}
+          separator={labels.activitySeparator}
+        />
         <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground/40 transition-transform group-data-[open]/process:rotate-90" />
       </CollapsibleTrigger>
       <CollapsibleContent className="data-[closed]:fade-out-0 data-[closed]:slide-out-to-top-2 data-[open]:slide-in-from-top-2 outline-none data-[closed]:animate-out data-[open]:animate-in">

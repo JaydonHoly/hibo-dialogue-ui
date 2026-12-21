@@ -79,6 +79,30 @@ export interface TimelineLabels {
   moreDeliverableActions: (name: string) => string;
   download: string;
   downloadDeliverable: (name: string) => string;
+  activitySeparator: string;
+  activityAnalyzing: string;
+  activityAnalyzed: string;
+  activityReading: string;
+  activityRead: string;
+  activityWriting: string;
+  activityWritten: string;
+  activityEditing: string;
+  activityEdited: string;
+  activityDeleting: string;
+  activityDeleted: string;
+  activityCommandRunning: string;
+  activityCommandDone: string;
+  activitySearching: string;
+  activitySearchDone: string;
+  activityWebRunning: string;
+  activityWebDone: string;
+  activitySkillLoading: string;
+  activitySkillLoaded: string;
+  activityToolRunning: string;
+  activityToolDone: string;
+  activityGenerating: string;
+  activityGenerated: string;
+  activityFailed: string;
 }
 
 const zhCN: TimelineLabels = {
@@ -167,6 +191,30 @@ const zhCN: TimelineLabels = {
   moreDeliverableActions: (name) => `更多操作：${name}`,
   download: "下载",
   downloadDeliverable: (name) => `下载：${name}`,
+  activitySeparator: "：",
+  activityAnalyzing: "正在分析需求",
+  activityAnalyzed: "分析完成",
+  activityReading: "正在读取文件",
+  activityRead: "读取完成",
+  activityWriting: "正在写入文件",
+  activityWritten: "写入完成",
+  activityEditing: "正在修改文件",
+  activityEdited: "修改完成",
+  activityDeleting: "正在删除文件",
+  activityDeleted: "删除完成",
+  activityCommandRunning: "正在执行命令",
+  activityCommandDone: "命令执行完成",
+  activitySearching: "正在搜索",
+  activitySearchDone: "搜索完成",
+  activityWebRunning: "正在联网搜索",
+  activityWebDone: "联网搜索完成",
+  activitySkillLoading: "正在加载技能",
+  activitySkillLoaded: "技能加载完成",
+  activityToolRunning: "正在执行工具",
+  activityToolDone: "工具执行完成",
+  activityGenerating: "正在生成内容",
+  activityGenerated: "内容生成完成",
+  activityFailed: "执行失败",
 };
 
 const en: TimelineLabels = {
@@ -257,6 +305,30 @@ const en: TimelineLabels = {
   moreDeliverableActions: (name) => `More actions: ${name}`,
   download: "Download",
   downloadDeliverable: (name) => `Download ${name}`,
+  activitySeparator: ": ",
+  activityAnalyzing: "Analyzing request",
+  activityAnalyzed: "Analysis complete",
+  activityReading: "Reading file",
+  activityRead: "File read",
+  activityWriting: "Writing file",
+  activityWritten: "File written",
+  activityEditing: "Editing file",
+  activityEdited: "File updated",
+  activityDeleting: "Deleting file",
+  activityDeleted: "File deleted",
+  activityCommandRunning: "Running command",
+  activityCommandDone: "Command completed",
+  activitySearching: "Searching",
+  activitySearchDone: "Search complete",
+  activityWebRunning: "Searching the web",
+  activityWebDone: "Web search complete",
+  activitySkillLoading: "Loading skill",
+  activitySkillLoaded: "Skill loaded",
+  activityToolRunning: "Running tool",
+  activityToolDone: "Tool completed",
+  activityGenerating: "Generating content",
+  activityGenerated: "Content generated",
+  activityFailed: "Failed",
 };
 
 export function resolveTimelineLabels(
