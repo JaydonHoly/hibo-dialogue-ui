@@ -174,14 +174,9 @@ function HistoryToolRow({
   const running = tool.status === "running";
   const failed = tool.status === "error";
   return (
-    <div
-      className={cn(
-        "overflow-hidden rounded-md border border-border/40 bg-background/70",
-        config.classNames.tool,
-      )}
-    >
+    <div className={cn("-mx-2 rounded-md", config.classNames.tool)}>
       <button
-        className="flex w-full items-center gap-2 px-2 py-1.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         type="button"
         aria-expanded={hasDetails ? open : undefined}
         onClick={() => {
@@ -192,21 +187,19 @@ function HistoryToolRow({
           <Spinner className="size-3 shrink-0 text-muted-foreground/70" />
         ) : failed ? (
           <AlertTriangleIcon className="size-3 shrink-0 text-destructive/80" />
-        ) : (
-          <CheckIcon className="size-3 shrink-0 text-emerald-600/75" />
-        )}
+        ) : null}
         <span
           className={cn(
-            "shrink-0 whitespace-nowrap text-[11px] leading-5",
+            "shrink-0 whitespace-nowrap text-[12px] leading-5",
             failed ? "text-destructive/90" : "text-muted-foreground/70",
           )}
         >
           {statusLabel}
         </span>
-        <span className="shrink-0 text-[11px] leading-5 text-muted-foreground/35">
+        <span className="shrink-0 text-[12px] leading-5 text-muted-foreground/35">
           {labels.activitySeparator}
         </span>
-        <span className="min-w-0 flex-1 truncate font-mono text-[11.5px] leading-5 text-foreground/75">
+        <span className="min-w-0 flex-1 truncate text-[12px] leading-5 text-foreground/80">
           {detail}
         </span>
         {hasDetails ? (
@@ -219,7 +212,7 @@ function HistoryToolRow({
         ) : null}
       </button>
       {hasDetails && open ? (
-        <div className="border-t border-border/40 bg-muted/15 px-2.5 py-2">
+        <div className="mx-2 mb-1 rounded-md bg-muted/40 px-2.5 py-2">
           <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-muted-foreground">
             {details}
           </pre>
@@ -245,13 +238,21 @@ function ActivityHistoryBlock({
       return <CustomThinking block={block} context={context} />;
     }
     return (
-      <div className={cn("space-y-1", config.classNames.thinking)}>
-        <div className="text-[11px] font-medium leading-4 text-muted-foreground/65">
+      <div
+        className={cn(
+          "-mx-2 flex items-start gap-1.5 rounded-md px-2 py-1.5",
+          config.classNames.thinking,
+        )}
+      >
+        <span className="shrink-0 whitespace-nowrap text-[12px] leading-5 text-muted-foreground/70">
           {block.streaming
             ? labels.historyThinkingRunning
             : labels.historyThinking}
-        </div>
-        <div className="whitespace-pre-wrap break-words rounded-md border border-border/40 bg-muted/20 px-2.5 py-2 text-xs leading-relaxed text-muted-foreground">
+        </span>
+        <span className="shrink-0 text-[12px] leading-5 text-muted-foreground/35">
+          {labels.activitySeparator}
+        </span>
+        <div className="min-w-0 flex-1 whitespace-pre-wrap break-words text-[12px] leading-5 text-muted-foreground">
           {block.text}
           {block.streaming ? (
             <span className="ml-0.5 inline-block h-3 w-1.5 animate-pulse bg-muted-foreground/60 align-middle" />
@@ -291,11 +292,19 @@ function ActivityHistoryBlock({
       return <CustomText block={block} context={context} />;
     }
     return (
-      <div className={cn("space-y-1", config.classNames.text)}>
-        <div className="text-[11px] font-medium leading-4 text-muted-foreground/65">
+      <div
+        className={cn(
+          "-mx-2 flex items-start gap-1.5 rounded-md px-2 py-1.5",
+          config.classNames.text,
+        )}
+      >
+        <span className="shrink-0 whitespace-nowrap text-[12px] leading-5 text-muted-foreground/70">
           {labels.historyModelOutput}
-        </div>
-        <div className="text-[13px] leading-relaxed text-foreground/80">
+        </span>
+        <span className="shrink-0 text-[12px] leading-5 text-muted-foreground/35">
+          {labels.activitySeparator}
+        </span>
+        <div className="min-w-0 flex-1 text-[13px] leading-relaxed text-foreground/80">
           <Markdown
             text={block.text}
             streaming={Boolean(block.streaming)}
@@ -351,7 +360,7 @@ function DefaultActivityFold({
       <CollapsibleContent>
         <div
           className={cn(
-            "ml-2 mt-1 max-h-96 space-y-1.5 overflow-y-auto overscroll-contain border-l border-border/40 pb-1 pl-3 pr-1",
+            "mt-1 max-h-96 space-y-0.5 overflow-y-auto overscroll-contain pb-1",
             config.classNames.processContent,
           )}
         >
