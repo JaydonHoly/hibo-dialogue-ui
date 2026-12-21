@@ -512,7 +512,7 @@ export function Composer({
             className={cn(
               "grid size-6 shrink-0 place-items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               sendDisabled
-                ? "bg-muted/60 text-muted-foreground/35"
+                ? "bg-muted text-muted-foreground/75 ring-1 ring-inset ring-border/60"
                 : "bg-[var(--blue)] text-white hover:bg-[var(--blue-strong)]",
               disabledBase && "opacity-50",
             )}
@@ -526,9 +526,20 @@ export function Composer({
             }}
           >
             {stops ? (
-              <SquareIcon className="size-2.5 text-white" />
+              <SquareIcon
+                className={cn(
+                  "size-2.5",
+                  sendDisabled ? "text-muted-foreground/75" : "text-white",
+                )}
+              />
             ) : (
-              <ArrowUpIcon className="size-3.5 text-white" strokeWidth={2.25} />
+              <ArrowUpIcon
+                className={cn(
+                  "size-3.5",
+                  sendDisabled ? "text-muted-foreground/75" : "text-white",
+                )}
+                strokeWidth={2.25}
+              />
             )}
           </button>
         </div>
