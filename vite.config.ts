@@ -25,9 +25,12 @@ export default defineConfig({
   build: {
     assetsInlineLimit: 0,
     lib: {
-      entry: path.resolve(rootDir, "src/index.ts"),
+      entry: {
+        index: path.resolve(rootDir, "src/index.ts"),
+        hibo: path.resolve(rootDir, "src/entries/hibo.ts"),
+        composer: path.resolve(rootDir, "src/entries/composer.ts"),
+      },
       formats: ["es"],
-      fileName: "index",
       cssFileName: "hibo-dialogue-ui",
     },
     rollupOptions: {

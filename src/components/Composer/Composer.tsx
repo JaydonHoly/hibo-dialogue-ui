@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AttachmentDraftList } from "@/components/base/attachment-draft-list";
+import { useTimelineConfig } from "@/components/Timeline/context";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import {
@@ -63,6 +64,23 @@ export interface ComposerContextSelection {
   end: number;
 }
 
+export type ComposerMenuSource =
+  | ComposerMenuGroup[]
+  | ((query: string) => Promise<ComposerMenuGroup[]> | ComposerMenuGroup[]);
+
+export interface ComposerSelectedContext {
+  trigger: "@" | "/";
+  groupId: string;
+  item: ComposerMenuItem;
+  text: string;
+}
+
+export interface ComposerSendPayload {
+  text: string;
+  mentions: ComposerSelectedContext[];
+  attachments: ComposerAttachment[];
+}
+
 export interface ComposerProps {
   value: string;
   onChange: (value: string) => void;
@@ -96,7 +114,10 @@ export interface ComposerProps {
   onOpenSettings?: () => void;
   mentionGroups?: ComposerMenuGroup[];
   commandGroups?: ComposerMenuGroup[];
+  mentionSource?: ComposerMenuSource;
+  commandSource?: ComposerMenuSource;
   onContextSelect?: (selection: ComposerContextSelection) => void;
+  onSendPayload?: (payload: ComposerSendPayload) => void;
   className?: string;
 }
 
@@ -133,15 +154,20 @@ export function Composer({
   onOpenSettings,
   mentionGroups,
   commandGroups,
+  mentionSource,
+  commandSource,
   onContextSelect,
+  onSendPayload,
   className,
 }: ComposerProps) {
+  const { labels } = useTimelineConfig();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const menusRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const discoverSeq = useRef(0);
+  const sourceSeq = useRef(0);
   const [trigger, setTrigger] = useState<{
     kind: "@" | "/";
     start: number;
@@ -149,6 +175,10 @@ export function Composer({
     query: string;
   } | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [asyncGroups, setAsyncGroups] = useState<ComposerMenuGroup[]>([]);
+  const [sourceLoading, setSourceLoading] = useState(false);
+  const [sourceError, setSourceError] = useState<string | null>(null);
+  const [selectedMentions, setSelectedMentions] = useState<ComposerSelectedContext[]>([]);
   const [menuView, setMenuView] = useState<"root" | "models" | "thinking" | null>(null);
   const [models, setModels] = useState<ComposerModelOption[]>([]);
   const [modelsLoading, setModelsLoading] = useState(false);
@@ -167,13 +197,22 @@ export function Composer({
     ? disabledBase
     : disabledBase || submitting || loadingSession || uploading || hasError || !hasPayload;
   const placeholderText = blocked
-    ? "当前回合已阻塞，可重试或取消"
+    ? labels.blockedPlaceholder
     : !hostAvailable
-      ? "Host 不可用"
-      : placeholder ?? "发消息，或描述一个任务…";
-  const modelLabel = modelConfigured && model ? model : "配置模型";
+      ? labels.hostUnavailable
+      : placeholder ?? labels.placeholder;
+  const modelLabel = modelConfigured && model ? model : labels.configureModel;
   const thinkingLabel =
-    thinkingOptions.find((option) => option.value === thinking)?.label ?? "关闭";
+    thinkingOptions.find((option) => option.value === thinking)?.label ?? labels.close;
+  const hasModelControl =
+    model !== undefined ||
+    Boolean(onSwitchModel) ||
+    Boolean(onDiscoverModels) ||
+    Boolean(onOpenSettings) ||
+    modelConfigured === false;
+  const hasThinkingControl =
+    thinkingOptions.length > 0 || Boolean(onSwitchThinking) || thinking !== undefined;
+  const showConfigControl = hasModelControl || hasThinkingControl;
   const modelChoices = models.map((option) => option.id);
   const disabledSendStyle = sendDisabled
     ? {
@@ -183,29 +222,36 @@ export function Composer({
     : undefined;
   if (model && !modelChoices.includes(model)) modelChoices.unshift(model);
   const busySwitching = switchingModel !== null || switchingThinking !== null;
-  const menuSourceGroups = trigger
+  const activeSource = trigger
     ? trigger.kind === "@"
-      ? mentionGroups
-      : commandGroups
+      ? mentionSource ?? mentionGroups
+      : commandSource ?? commandGroups
     : undefined;
+  const rawGroups = Array.isArray(activeSource)
+    ? activeSource
+    : activeSource
+      ? asyncGroups
+      : undefined;
   const normalizedQuery = trigger?.query.trim().toLowerCase() ?? "";
-  const filteredGroups = menuSourceGroups
-    ? menuSourceGroups
-        .map((group) => ({
-          ...group,
-          items: group.items.filter((item) => {
-            if (!normalizedQuery) return true;
-            return [item.label, item.description ?? "", ...(item.keywords ?? [])].some((value) =>
-              value.toLowerCase().includes(normalizedQuery),
-            );
-          }),
-        }))
-        .filter((group) => group.items.length > 0)
+  const filteredGroups = rawGroups
+    ? Array.isArray(activeSource)
+      ? rawGroups
+          .map((group) => ({
+            ...group,
+            items: group.items.filter((item) => {
+              if (!normalizedQuery) return true;
+              return [item.label, item.description ?? "", ...(item.keywords ?? [])].some(
+                (value) => value.toLowerCase().includes(normalizedQuery),
+              );
+            }),
+          }))
+          .filter((group) => group.items.length > 0)
+      : rawGroups
     : [];
   const flatItems = filteredGroups.flatMap((group) =>
     group.items.map((item) => ({ item, groupId: group.id })),
   );
-  const menuOpen = Boolean(trigger && menuSourceGroups);
+  const menuOpen = Boolean(trigger && activeSource);
   const activeMenuIndex = flatItems.length === 0 ? 0 : Math.min(activeIndex, flatItems.length - 1);
 
   useEffect(() => {
@@ -224,8 +270,52 @@ export function Composer({
   }, [trigger?.kind, trigger?.query]);
 
   useEffect(() => {
-    if (!value) setTrigger(null);
+    if (!value) {
+      setTrigger(null);
+      setSelectedMentions((previous) => (previous.length === 0 ? previous : []));
+    }
   }, [value]);
+
+  useEffect(() => {
+    if (!trigger) {
+      sourceSeq.current += 1;
+      setAsyncGroups([]);
+      setSourceLoading(false);
+      setSourceError(null);
+      return;
+    }
+    const source = trigger.kind === "@" ? mentionSource : commandSource;
+    if (typeof source !== "function") {
+      setAsyncGroups([]);
+      setSourceLoading(false);
+      setSourceError(null);
+      return;
+    }
+    const seq = ++sourceSeq.current;
+    setSourceLoading(true);
+    setSourceError(null);
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      Promise.resolve(source(trigger.query))
+        .then((groups) => {
+          if (cancelled || seq !== sourceSeq.current) return;
+          setAsyncGroups(groups);
+          setSourceLoading(false);
+        })
+        .catch((error: unknown) => {
+          if (cancelled || seq !== sourceSeq.current) return;
+          setAsyncGroups([]);
+          setSourceLoading(false);
+          setSourceError(
+            error instanceof Error ? error.message : "搜索失败",
+          );
+        });
+    }, 150);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [trigger?.kind, trigger?.query, mentionSource, commandSource]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -298,7 +388,12 @@ export function Composer({
   }
 
   function toggleMenu() {
-    if (!modelConfigured || !model) {
+    if (!hasModelControl && !hasThinkingControl) return;
+    if (
+      hasModelControl &&
+      !hasThinkingControl &&
+      (!modelConfigured || !model)
+    ) {
       onOpenSettings?.();
       return;
     }
@@ -377,8 +472,11 @@ export function Composer({
       return;
     }
     const kind = match[2] as "@" | "/";
-    const groups = kind === "@" ? mentionGroups : commandGroups;
-    if (!groups) {
+    const hasSource =
+      kind === "@"
+        ? Boolean(mentionGroups || mentionSource)
+        : Boolean(commandGroups || commandSource);
+    if (!hasSource) {
       setTrigger(null);
       return;
     }
@@ -411,6 +509,17 @@ export function Composer({
       start: current.start,
       end: current.end,
     });
+    if (replacement) {
+      setSelectedMentions((previous) => [
+        ...previous,
+        {
+          trigger: current.kind,
+          groupId: entry.groupId,
+          item: entry.item,
+          text: replacement.trim(),
+        },
+      ]);
+    }
     setTrigger(null);
     setActiveIndex(0);
     onChange(nextValue);
@@ -422,9 +531,21 @@ export function Composer({
     });
   }
 
+  function emitSend() {
+    if (onSendPayload) {
+      onSendPayload({
+        text: value,
+        mentions: selectedMentions.filter((mention) => value.includes(mention.text)),
+        attachments,
+      });
+      return;
+    }
+    onSend();
+  }
+
   function submitFromKeyboard() {
     if (stops || sendDisabled) return;
-    onSend();
+    emitSend();
   }
 
   return (
@@ -484,6 +605,12 @@ export function Composer({
           onChange={(event) => {
             const nextValue = event.target.value;
             onChange(nextValue);
+            setSelectedMentions((previous) => {
+              const next = previous.filter((mention) =>
+                nextValue.includes(mention.text),
+              );
+              return next.length === previous.length ? previous : next;
+            });
             syncTrigger(nextValue, event.target.selectionStart);
           }}
           onKeyDown={(event) => {
@@ -541,7 +668,13 @@ export function Composer({
             </button>
           ) : null}
           <span className="flex-1" />
-          <div ref={menusRef} className="relative flex min-w-0 items-center justify-end">
+          <div
+            ref={menusRef}
+            className={cn(
+              "relative flex min-w-0 items-center justify-end",
+              !showConfigControl && "hidden",
+            )}
+          >
             <button
               className={cn(
                 "flex h-6 max-w-[260px] items-center gap-0.5 rounded-md px-1.5 text-[11px] text-muted-foreground/70 transition-colors hover:bg-muted/60 hover:text-foreground/80 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -551,16 +684,24 @@ export function Composer({
               aria-haspopup="menu"
               aria-expanded={menuView !== null}
               title={
-                modelConfigured && model
-                  ? `模型：${model} · 思考深度：${thinkingLabel}`
-                  : "配置模型"
+                hasModelControl && hasThinkingControl
+                  ? `${labels.model}：${modelLabel} · ${labels.thinkingDepth}：${thinkingLabel}`
+                  : hasModelControl
+                    ? `${labels.model}：${modelLabel}`
+                    : `${labels.thinkingDepth}：${thinkingLabel}`
               }
               disabled={busySwitching}
               onClick={toggleMenu}
             >
-              <span className="truncate text-muted-foreground/85">{modelLabel}</span>
-              <span className="px-0.5 text-muted-foreground/35">·</span>
-              <span className="shrink-0 text-muted-foreground/70">{thinkingLabel}</span>
+              {hasModelControl ? (
+                <span className="truncate text-muted-foreground/85">{modelLabel}</span>
+              ) : null}
+              {hasModelControl && hasThinkingControl ? (
+                <span className="px-0.5 text-muted-foreground/35">·</span>
+              ) : null}
+              {hasThinkingControl ? (
+                <span className="shrink-0 text-muted-foreground/70">{thinkingLabel}</span>
+              ) : null}
               <ChevronDownIcon
                 className={cn(
                   "size-3 shrink-0 opacity-45 transition-transform",
@@ -573,30 +714,38 @@ export function Composer({
                 className="absolute right-0 bottom-full z-50 mb-2 w-56 rounded-xl border border-border/70 bg-popover p-1 text-popover-foreground shadow-lg shadow-black/5"
                 role="menu"
               >
-                <button
-                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  type="button"
-                  role="menuitem"
-                  onClick={openModelsView}
-                >
-                  <span className="shrink-0 text-muted-foreground/65">模型</span>
-                  <span className="min-w-0 flex-1 truncate text-right text-muted-foreground/90">
-                    {modelLabel}
-                  </span>
-                  <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground/40" />
-                </button>
-                <button
-                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  type="button"
-                  role="menuitem"
-                  onClick={openThinkingView}
-                >
-                  <span className="shrink-0 text-muted-foreground/65">思考深度</span>
-                  <span className="min-w-0 flex-1 truncate text-right text-muted-foreground/90">
-                    {thinkingLabel}
-                  </span>
-                  <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground/40" />
-                </button>
+                {hasModelControl ? (
+                  <button
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    type="button"
+                    role="menuitem"
+                    onClick={openModelsView}
+                  >
+                    <span className="shrink-0 text-muted-foreground/65">
+                      {labels.model}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-right text-muted-foreground/90">
+                      {modelLabel}
+                    </span>
+                    <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground/40" />
+                  </button>
+                ) : null}
+                {hasThinkingControl ? (
+                  <button
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    type="button"
+                    role="menuitem"
+                    onClick={openThinkingView}
+                  >
+                    <span className="shrink-0 text-muted-foreground/65">
+                      {labels.thinkingDepth}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-right text-muted-foreground/90">
+                      {thinkingLabel}
+                    </span>
+                    <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground/40" />
+                  </button>
+                ) : null}
                 {onOpenSettings ? (
                   <>
                     <div className="my-1 h-px bg-border/60" />
@@ -610,12 +759,12 @@ export function Composer({
                       }}
                     >
                       <SettingsIcon className="size-3.5" />
-                      模型设置…
+                      {labels.modelSettings}
                     </button>
                   </>
                 ) : null}
               </div>
-            ) : menuView === "models" ? (
+            ) : menuView === "models" && hasModelControl ? (
               <div
                 className="absolute right-0 bottom-full z-50 mb-2 w-64 rounded-xl border border-border/70 bg-popover p-1 text-popover-foreground shadow-lg shadow-black/5"
                 role="menu"
@@ -696,7 +845,7 @@ export function Composer({
                   )}
                 </div>
               </div>
-            ) : menuView === "thinking" ? (
+            ) : menuView === "thinking" && hasThinkingControl ? (
               <div
                 className="absolute right-0 bottom-full z-50 mb-2 w-44 rounded-xl border border-border/70 bg-popover p-1 text-popover-foreground shadow-lg shadow-black/5"
                 role="menu"
@@ -763,12 +912,12 @@ export function Composer({
             )}
             style={disabledSendStyle}
             type="button"
-            aria-label={stops ? "停止" : "发送"}
-            title={stops ? "停止" : running ? "插话（Enter）" : "发送（Enter）"}
+            aria-label={stops ? labels.stop : labels.send}
+            title={stops ? labels.stop : running ? labels.send : labels.send}
             disabled={sendDisabled}
             onClick={() => {
               if (stops) onStop?.();
-              else if (!sendDisabled) onSend();
+              else if (!sendDisabled) emitSend();
             }}
           >
             {stops ? (
@@ -791,12 +940,23 @@ export function Composer({
         <div
           className="absolute bottom-full left-0 z-50 mb-2 w-[min(360px,100%)] overflow-hidden rounded-xl border border-border/70 bg-popover p-1 text-popover-foreground shadow-lg shadow-black/5"
           role="listbox"
-          aria-label={trigger.kind === "@" ? "选择上下文" : "选择工具"}
+          aria-label={
+            trigger.kind === "@" ? labels.chooseContext : labels.chooseTool
+          }
         >
           <div ref={panelRef} className="max-h-[260px] overflow-y-auto">
-            {flatItems.length === 0 ? (
+            {sourceLoading ? (
+              <div className="flex items-center gap-2 px-3 py-3 text-[11px] text-muted-foreground">
+                <Spinner className="size-3" />
+                {labels.searching}
+              </div>
+            ) : sourceError ? (
+              <div className="px-3 py-3 text-[11px] text-destructive">
+                {sourceError}
+              </div>
+            ) : flatItems.length === 0 ? (
               <div className="px-3 py-4 text-center text-[11px] text-muted-foreground/70">
-                无匹配结果
+                {labels.noMatches}
               </div>
             ) : (
               filteredGroups.map((group) => (

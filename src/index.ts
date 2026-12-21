@@ -17,6 +17,19 @@ export { ToolPanel } from "./components/tools/ToolPanel.tsx";
 export { ToolStatus } from "./components/tools/ToolStatus.tsx";
 export { Transcript } from "./components/Conversation/Transcript.tsx";
 export { UserMessage } from "./components/Conversation/UserMessage.tsx";
+export { Timeline } from "./components/Timeline/Timeline.tsx";
+export { TimelineChat } from "./components/Timeline/TimelineChat.tsx";
+export { DeliverablesBlock } from "./components/Timeline/DeliverablesBlock.tsx";
+export {
+  TimelineProvider,
+  useTimelineConfig,
+  useTimelineLabels,
+} from "./components/Timeline/context.tsx";
+export {
+  useTimelineEntry,
+  useTimelineModel,
+  useTimelineStore,
+} from "./components/Timeline/use-timeline.ts";
 
 export {
   Message,
@@ -50,6 +63,14 @@ export {
 } from "./core/transcript.ts";
 export { createTranscriptBatcher } from "./core/transcript-batcher.ts";
 export {
+  createTimelineModel,
+  hiboTranscriptToTimeline,
+  hiboTurnToTimeline,
+} from "./core/timeline.ts";
+export { createTimelineStore } from "./core/timeline-store.ts";
+export { resolveTimelineLabels, defaultTimelineLabels } from "./core/labels.ts";
+export { createHiboAdapter } from "./adapters/hibo.ts";
+export {
   attachmentLabel,
   attachmentView,
   shellCommandOf,
@@ -57,6 +78,51 @@ export {
 } from "./core/format.ts";
 
 export type { TranscriptBatcher } from "./core/transcript-batcher.ts";
+export type { HiboAdapter, HiboAdapterOptions } from "./adapters/hibo.ts";
+export type {
+  TimelineAssistantEntry,
+  TimelineAttachment,
+  TimelineArtifact,
+  TimelineBlock,
+  TimelineBlockedInfo,
+  TimelineCustomBlock,
+  TimelineDeliverablesBlock,
+  TimelineDeliverable,
+  TimelineEntry,
+  TimelineModel,
+  TimelineSystemEntry,
+  TimelineTextBlock,
+  TimelineThinkingBlock,
+  TimelineTool,
+  TimelineToolsBlock,
+  TimelineUserEntry,
+} from "./core/timeline.ts";
+export type {
+  TimelineSnapshot,
+  TimelineStore,
+  TimelineStoreOptions,
+} from "./core/timeline-store.ts";
+export type {
+  TimelineLabels,
+  TimelineLocale,
+} from "./core/labels.ts";
+export type {
+  TimelineBlockProps,
+  TimelineClassNames,
+  TimelineComponentProps,
+  TimelineComponents,
+  TimelineConfig,
+  TimelineConfigProps,
+  TimelineProcessBlock,
+  TimelineRenderContext,
+  TimelineSlots,
+  TimelineTheme,
+  TimelineToolRenderer,
+} from "./components/Timeline/context.tsx";
+export type {
+  TimelineChatProps,
+} from "./components/Timeline/TimelineChat.tsx";
+export type { TimelineProps } from "./components/Timeline/Timeline.tsx";
 export type {
   TurnBlock,
   Transcript as TranscriptModel,
@@ -73,8 +139,11 @@ export type {
   ComposerContextSelection,
   ComposerMenuGroup,
   ComposerMenuItem,
+  ComposerMenuSource,
   ComposerModelOption,
   ComposerProps,
+  ComposerSelectedContext,
+  ComposerSendPayload,
   ComposerThinkingOption,
 } from "./components/Composer/Composer.tsx";
 export type {

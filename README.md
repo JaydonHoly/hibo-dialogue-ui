@@ -1,59 +1,202 @@
 # hibo-dialogue-ui
 
-独立的对话时间轴 React UI SDK。只接收对话事件与转录数据，不依赖 hibo Agent 运行时、服务端 API 或宿主应用状态。
+通用的 React 对话时间轴组件框架，同时内置 hibo 事件适配器与 Composer 输入框。只做展示、状态与扩展点，不依赖 hibo 运行时、服务端 API 或宿主应用状态。
 
-## 包含内容
+## 核心能力
 
-- `Conversation`：对话时间轴容器，负责滚动、历史分页触发与状态横幅。
-- `Transcript` / `AssistantTurn` / `UserMessage` / `Markdown`：消息与工具时间轴渲染。已发送的附件不显示操作按钮：点击图片打开灯箱、点击其他附件触发 `onOpenAttachment`。连续的思考（`model.delta.reasoning`）与工具调用合并为“执行过程”折叠区；工具输出增量（`tool.output.delta`）实时渲染。
-- `AttachmentDraftList`：待发送附件列表，右上角删除按钮只删除已添加的附件；添加附件时显示加载动画。
-- `Composer`：轻量对话输入框，模型与思考深度常驻可见并可切换；支持附件上传/移除、停止/插话、Enter 发送与 Shift+Enter 换行。宿主通过回调提供模型发现、模型/思考切换、附件上传与设置入口。
-- `ToolPanel` / `ShellTool` / `ToolCall` / `ToolStatus`：自有工具展示基础组件。`ShellTool` 展示 shell 等命令行工具（直接显示 `$ 命令`，输出按终端文本呈现并支持流式增量）；`ToolCall` 展示其他工具（中文工具名、参数拆成字段、结果与错误文本化，不展示 JSON）；`ToolPanel` 按工具名自动分流；`ToolStatus` 展示运行状态。
-- `EmptyState` / `Banners` / `ChatHeader`：空状态、阻塞横幅与标题。
-- `createTranscript` / `applyTranscriptEvent`：把事件流投影为时间轴条目；组件只消费投影结果。
-- `createTranscriptBatcher`：把高频 `model.delta` / `tool.output.delta` 按动画帧合并应用，减少宿主更新时间轴的次数。
-- `Message` / `MessageResponse` / `CodeBlock` / `Shimmer` 等可复用基础组件。
-- 内嵌 HarmonyOS Sans SC（Light / Regular）与主题样式。
+- **中立时间轴模型**：`TimelineModel / TimelineEntry / TimelineBlock / TimelineTool / TimelineDeliverable`，不依赖任何特定后端协议
+- **hibo 适配器**：`createHiboAdapter` 把 hibo `TurnEvent` 投影为中立模型，保留旧版 `createTranscript / applyTranscriptEvent` 兼容层
+- **Headless 状态**：`createTimelineStore` 提供订阅、版本、细粒度 entry 更新与按帧合批；`useTimelineStore / useTimelineModel / useTimelineEntry` hooks
+- **可扩展渲染**：`TimelineProvider` 支持自定义工具渲染器、block/entry 渲染器、组件覆盖、槽位、classNames、标签与中英文 locale
+- **通用容器**：`Timeline`（列表）与 `TimelineChat`（头部 + 滚动 + 空态/加载 + Banner + Composer 组合）
+- **交付物 Block**：`DeliverablesBlock`，支持新增/修改标记、缩略图、打开回调
+- **Composer**：模型与思考深度配置、缩略图附件（查看/删除/上传状态）、10 行自动高度、发送/停止/插话、`@` 上下文与 `/` 工具选择、异步搜索 source、结构化 mentions 与 `onSendPayload`
+- **Markdown 能力**：Streamdown + CJK、代码高亮、紧凑代码块/表格、Mermaid 懒加载、HTML iframe 沙箱预览、图片灯箱
+
+## 安装
+
+```sh
+npm install hibo-dialogue-ui --registry https://nexus.bjgongruan.com/repository/npm-hosted/
+```
+
+```tsx
+import "hibo-dialogue-ui/style.css";
+```
+
+## 子路径导出
+
+```ts
+import { TimelineProvider, TimelineChat, createTimelineStore } from "hibo-dialogue-ui";
+import { createHiboAdapter } from "hibo-dialogue-ui/hibo";
+import { Composer } from "hibo-dialogue-ui/composer";
+import "hibo-dialogue-ui/style.css";
+```
+
+## 快速开始：通用中立模型
+
+```tsx
+import {
+  TimelineProvider,
+  TimelineChat,
+  createTimelineStore,
+  type TimelineEntry,
+} from "hibo-dialogue-ui";
+
+const entries: TimelineEntry[] = [
+  { kind: "user", id: "u1", text: "帮我总结一下项目状态" },
+  {
+    kind: "assistant",
+    id: "a1",
+    status: "completed",
+    blocks: [
+      { kind: "thinking", id: "th1", text: "先查看当前目录和测试情况。" },
+      {
+        kind: "text",
+        id: "t1",
+        text: "测试全部通过，覆盖率 78%。",
+      },
+      {
+        kind: "deliverables",
+        id: "d1",
+        items: [
+          {
+            id: "file1",
+            name: "coverage-report.md",
+            path: "reports/coverage-report.md",
+            change: "created",
+          },
+        ],
+      },
+    ],
+  },
+];
+
+const store = createTimelineStore(entries);
+
+export function App() {
+  return (
+    <TimelineProvider
+      locale="zh-CN"
+      toolRenderers={{
+        my_tool: (tool) => <div>{tool.name} · {tool.status}</div>,
+      }}
+      onOpenDeliverable={(item) => console.log(item.path)}
+    >
+      <TimelineChat store={store} title="新对话" status="idle" />
+    </TimelineProvider>
+  );
+}
+```
+
+## 使用 hibo 适配器
+
+```tsx
+import { createTimelineStore, TimelineChat, TimelineProvider } from "hibo-dialogue-ui";
+import { createHiboAdapter } from "hibo-dialogue-ui/hibo";
+
+const store = createTimelineStore();
+const adapter = createHiboAdapter({ store });
+
+for await (const event of hiboEvents) adapter.push(event);
+
+<TimelineProvider>
+  <TimelineChat store={store} title="hibo 对话" status={status} />
+</TimelineProvider>;
+```
+
+旧版 API 继续可用：
+
+```tsx
+import { Conversation, applyTranscriptEvent, createTranscript } from "hibo-dialogue-ui";
+import "hibo-dialogue-ui/style.css";
+```
+
+## 扩展点
+
+```tsx
+<TimelineProvider
+  locale="en"
+  labels={{ processTitle: "Steps", completed: "Done" }}
+  theme="auto"
+  classNames={{ process: "my-process" }}
+  toolRenderers={{
+    shell: CustomShell,
+    web_search: SearchToolView,
+  }}
+  renderTool={(tool, context) => undefined}
+  renderBlock={(block, context) => undefined}
+  renderEntry={(entry, context) => undefined}
+  components={{
+    AssistantEntry: CustomAssistant,
+    Thinking: CustomThinking,
+    Deliverables: CustomDeliverables,
+  }}
+  slots={{
+    header: <MyHeader />,
+    composer: <MyComposer />,
+    empty: <MyEmpty />,
+    banner: <MyBanner />,
+    assistantActions: (entry) => <MyActions entry={entry} />,
+  }}
+  onOpenDeliverable={(item) => openFile(item.path)}
+>
+  <TimelineChat store={store} />
+</TimelineProvider>
+```
+
+## Composer
+
+```tsx
+<Composer
+  value={text}
+  onChange={setText}
+  onSend={send}
+  onSendPayload={(payload) => sendWithContext(payload)}
+  mentionSource={async (query) => searchSessionsAndWorkspaces(query)}
+  commandSource={async (query) => searchTools(query)}
+  attachments={draftAttachments}
+  onAttachFiles={addFiles}
+  onRemoveAttachment={removeDraft}
+  loadAttachment={loadAttachment}
+  onOpenAttachment={openAttachment}
+  model={model}
+  modelConfigured
+  onDiscoverModels={discoverModels}
+  onSwitchModel={switchModel}
+  thinking={thinking}
+  thinkingOptions={thinkingOptions}
+  onSwitchThinking={switchThinking}
+  onOpenSettings={openSettings}
+/>
+```
+
+- 未传入模型/思考等 props 时自动隐藏相关控件
+- `mentionGroups / commandGroups` 可传静态分组；`mentionSource / commandSource` 支持异步搜索
+- `@` / `/` 仅在有上下文/工具 source 时弹出，支持键盘导航
+- `onSendPayload` 返回 `{ text, mentions, attachments }`
+
+## 性能
+
+- `createTimelineStore` 支持按帧合批
+- `getTurnBlocks` 缓存、entry revision 增量更新
+- 流式 Markdown 节流、滚动跟随合并
+- Mermaid 动态 import、HTML iframe 与图片懒加载
+
+## 文档
+
+- [框架与扩展指南](docs/framework.md)
+- [从旧版迁移](docs/migration.md)
 
 ## 开发
 
 ```sh
 npm install
-npm run dev      # 打开 demo，查看时间轴和状态效果
+npm run dev
 npm run typecheck
 npm test
-npm run build    # 输出 dist/index.js、dist/index.d.ts、dist/hibo-dialogue-ui.css
+npm run build
 ```
-
-`demo/` 使用模拟事件数据展示完整时间轴，不依赖任何后端服务。
-
-## 作为 SDK 使用
-
-```tsx
-import { Conversation, applyTranscriptEvent, createTranscript } from "hibo-dialogue-ui";
-import "hibo-dialogue-ui/style.css";
-
-const transcript = createTranscript();
-for (const event of events) applyTranscriptEvent(transcript, event);
-```
-
-组件 props 见 `src/components/Conversation/Conversation.tsx`。事件输入类型见 `src/types.ts`。附件预览通过 `loadAttachment` 回调由宿主提供，查看附件通过 `onOpenAttachment(artifact)` 回调由宿主实现；删除已添加的附件通过可选的 `onRemoveAttachment(messageId, index, view)` 回调由宿主处理。SDK 不发起网络请求。
-
-### 性能建议
-
-- 高频事件使用 `createTranscriptBatcher` 合批后再更新 `transcriptVersion`：
-
-```ts
-const batcher = createTranscriptBatcher(transcript, () => {
-  setTranscriptVersion((version) => version + 1);
-});
-for await (const event of stream) batcher.push(event);
-// 卸载时 batcher.dispose()
-```
-
-- SDK 内部已做：`TurnEntry.revision` 增量 memo（仅变化的 turn 重渲染）、`getTurnBlocks` 缓存、流式 Markdown 50ms 节流、滚动跟随 rAF 合并、Mermaid 动态 import、HTML iframe 与图片懒加载。
-- 宿主传入的回调（`onOpenAttachment`、`loadAttachment` 等）尽量用 `useCallback` 保持引用稳定，便于 `UserMessage` memo 生效。
 
 ## 字体与许可
 
-HarmonyOS Sans SC 字体文件位于 `public/fonts/`，许可说明见 `public/fonts/NOTICE.txt`。
+HarmonyOS Sans SC 位于 `public/fonts/`，许可说明见 `public/fonts/NOTICE.txt`。

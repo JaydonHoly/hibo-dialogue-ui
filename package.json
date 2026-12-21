@@ -1,7 +1,7 @@
 {
   "name": "hibo-dialogue-ui",
-  "version": "0.2.18",
-  "description": "Standalone React UI SDK for the hibo dialogue timeline.",
+  "version": "1.0.0",
+  "description": "Generic React dialogue timeline framework with neutral model, adapters, theming and Composer.",
   "type": "module",
   "sideEffects": [
     "**/*.css"
@@ -14,11 +14,20 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./hibo": {
+      "types": "./dist/entries/hibo.d.ts",
+      "import": "./dist/hibo.js"
+    },
+    "./composer": {
+      "types": "./dist/entries/composer.d.ts",
+      "import": "./dist/composer.js"
+    },
     "./style.css": "./dist/hibo-dialogue-ui.css"
   },
   "files": [
     "dist",
     "src",
+    "docs",
     "README.md"
   ],
   "publishConfig": {

@@ -1,0 +1,206 @@
+# 框架与扩展指南
+
+## 1. 分层结构
+
+```text
+core/timeline.ts          中立模型与 hibo 转换
+core/timeline-store.ts    headless store + 合批
+core/labels.ts            中英文文案字典
+adapters/hibo.ts          hibo 事件适配器
+components/Timeline/*     通用 Timeline / TimelineChat / Provider
+components/Composer/*     通用输入框
+components/Conversation/* 旧版 hibo 兼容展示层
+```
+
+## 2. 中立模型
+
+```ts
+interface TimelineModel {
+  entries: TimelineEntry[];
+  revision: number;
+}
+
+type TimelineEntry = TimelineUserEntry | TimelineAssistantEntry | TimelineSystemEntry;
+
+type TimelineBlock =
+  | { kind: "text"; id: string; text: string; streaming?: boolean }
+  | { kind: "thinking"; id: string; text: string; streaming?: boolean }
+  | { kind: "tools"; id: string; tools: TimelineTool[] }
+  | { kind: "deliverables"; id: string; items: TimelineDeliverable[] }
+  | { kind: "custom"; id: string; type: string; data?: unknown };
+```
+
+- `TimelineTool`：`id / name / status(running|ok|error) / args / code / preview / output / artifacts`
+- `TimelineDeliverable`：`id / name / artifact? / path? / change?("created"|"modified") / preview? / mediaType? / size?`
+- 用 `createTimelineModel(entries)` 构造初始模型
+
+## 3. Headless Store
+
+```ts
+const store = createTimelineStore(initialEntries, {
+  batching: { frame: true, maxDelayMs: 50 },
+});
+
+store.getSnapshot(); // { model, version }
+store.subscribe(listener);
+store.setEntries(entries);
+store.updateEntry(id, (entry) => nextEntry);
+store.removeEntry(id);
+store.clear();
+store.flush(); // 立即通知
+store.dispose();
+```
+
+- `updateEntry` 只增加该 entry 的 `revision` 并替换单个 entry，未变化 entry 引用保持不变
+- `batching: false` 可用于测试或同步更新场景
+
+Hooks：
+
+```ts
+const snapshot = useTimelineStore(store);
+const model = useTimelineModel(store);
+const entry = useTimelineEntry(store, entryId);
+```
+
+## 4. hibo 适配器
+
+```ts
+const adapter = createHiboAdapter({
+  store, // 可选，不传则内部创建
+  batching: { frame: true, maxDelayMs: 50 },
+  onFlush: () => {},
+});
+
+adapter.push(event);
+adapter.pushMany(events);
+adapter.flush();
+adapter.reset();
+adapter.clearStreaming();
+adapter.dispose();
+```
+
+映射关系：
+
+- `message.accepted` → `user` entry + 规范化附件
+- `turn.started` → `assistant` entry（running）
+- `model.delta`：`reasoning` → thinking block，`text` → text block
+- `model.committed` → 提交块并清除 streaming
+- `tool.call` / `tool.output.delta` / `tool.result` → `TimelineTool`
+- `turn.blocked` → blocked 状态
+- `turn.ended` → 终态、end 信息与兜底正文
+
+## 5. TimelineProvider
+
+```tsx
+<TimelineProvider
+  locale="zh-CN" // "zh-CN" | "en"
+  labels={{ processTitle: "执行步骤" }}
+  theme="light" // "light" | "dark" | "auto"
+  components={{ AssistantEntry, UserEntry, Thinking, Text, Tools, Process, Deliverables, Tool }}
+  toolRenderers={{ shell: ShellRenderer, web_search: SearchRenderer }}
+  renderTool={(tool, context) => ReactNode | undefined}
+  renderBlock={(block, context) => ReactNode | undefined}
+  renderEntry={(entry, context) => ReactNode | undefined}
+  classNames={{ process, processHeader, processContent, thinking, text, tool, deliverables, ... }}
+  slots={{ header, footer, composer, empty, loading, loadingOlder, banner, assistantActions, userActions }}
+  loadAttachment={loadAttachment}
+  onOpenAttachment={openAttachment}
+  onRemoveAttachment={removeAttachment}
+  onOpenDeliverable={openDeliverable}
+>
+  {children}
+</TimelineProvider>
+```
+
+优先级：
+
+- 工具：`toolRenderers[tool.name]` > `renderTool` > `components.Tool` > 内置 `ShellTool` / `ToolCall`
+- Block：`renderBlock` > `components.Text / Thinking / Tools / Process / Deliverables` > 默认渲染
+- Entry：`renderEntry` > `components.UserEntry / AssistantEntry / SystemEntry` > 默认渲染
+
+## 6. Timeline 与 TimelineChat
+
+```tsx
+<Timeline model={model} loading={false} loadingOlder={false} slots={...} />
+```
+
+```tsx
+<TimelineChat
+  store={store} // 或 model={model}
+  title="对话"
+  status="idle" // idle | running | blocked | unknown
+  blockedInfo={blockedInfo}
+  loading={loading}
+  loadingOlder={loadingOlder}
+  hasMoreHistory={hasMore}
+  onLoadOlder={loadOlder}
+  onCancel={cancel}
+  onResume={resume}
+  composer={<Composer ... />}
+/>
+```
+
+`TimelineChat` 处理头部、滚动跟随、加载更多触发、阻塞 Banner 与 Composer 布局；内部渲染使用 `Timeline`。
+
+## 7. 文案与国际化
+
+- 内置 `zh-CN` 与 `en`
+- 通过 `TimelineProvider` 的 `locale` 和 `labels` 覆盖
+- 完整 key 见 `src/core/labels.ts`（执行过程、思考、阻塞、取消、失败、复制、交付物、Composer 菜单、附件等）
+- 自定义渲染器可通过 `context.labels` 或 `useTimelineLabels()` 获取文案
+
+## 8. 主题
+
+- 亮/暗色通过 `.dark` CSS 变量切换；`theme="dark"` 会给 Provider 内部容器添加 `.dark`
+- token 定义在 `src/styles/tokens.css` 与 `src/styles/index.css`，包括：
+  - 语义色：`--background / --foreground / --card / --popover / --primary / --secondary / --muted / --accent / --destructive / --border / --input / --ring`
+  - 业务色：`--blue / --blue-strong / --blue-soft / --blue-line / --green / --amber / --red / --violet`
+  - 字体：`--font-ui / --font-mono`
+- 可通过 `classNames` 覆盖关键节点样式
+- 自定义样式可基于 `lib-*` 或语义 token；示例见 `demo/App.tsx`
+
+## 9. 交付物
+
+```ts
+{
+  kind: "deliverables",
+  id: "d1",
+  items: [
+    { id: "file1", name: "report.md", path: "reports/report.md", change: "created", mediaType: "text/markdown" },
+    { id: "img1", name: "chart.png", preview: "blob:...", change: "modified" },
+  ],
+}
+```
+
+通过 `onOpenDeliverable(item)` 回调处理打开/定位；支持 `components.Deliverables` 或 `renderBlock` 完全替换展示。
+
+## 10. Composer
+
+- 控件自动显隐：没有 model/thinking 相关 props 时隐藏配置区
+- 静态候选：`mentionGroups` / `commandGroups`
+- 异步候选：`mentionSource(query)` / `commandSource(query)`，内置 150ms debounce、竞态保护、loading/error 状态
+- `onContextSelect(selection)` 获取选中项详情
+- `onSendPayload({ text, mentions, attachments })` 获取结构化发送内容；未传时回退到 `onSend()`
+- 附件使用 `AttachmentDraftList` compact 模式，支持缩略图、查看、悬停删除、上传中/失败状态
+- 输入框最多自动展开 10 行（244px），超出内部滚动
+- 发送/停止：红色? 无，统一主题蓝色按钮；停止态中心为实心白色方块
+
+## 11. 性能建议
+
+- 使用 `createTimelineStore` / `useTimelineStore` 代替宿主手写版本号与合批
+- 高频 delta 交给 store 合批；需要严格顺序时在非 delta 事件前 `adapter.flush()`
+- 长会话建议虚拟滚动（宿主按需分页加载）
+- Mermaid 采用动态 import；HTML iframe 与图片在视口附近才加载
+- 宿主回调（`loadAttachment` 等）尽量使用 `useCallback` 保持引用稳定
+
+## 12. 测试
+
+现有测试覆盖：
+
+- hibo 事件投影兼容层
+- 中立模型转换
+- store 订阅/版本/批处理
+- adapter flush/reset
+- labels locale 与覆盖
+
+可继续扩展组件级测试与视觉回归。

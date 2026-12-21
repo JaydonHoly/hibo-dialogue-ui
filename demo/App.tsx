@@ -24,11 +24,14 @@ import {
   MessageResponse,
   ShellTool,
   Shimmer,
+  TimelineChat,
+  TimelineProvider,
   ToolCall,
   ToolPanel,
   Transcript,
   UserMessage,
   applyTranscriptEvent,
+  createTimelineStore,
   createTranscript,
   type AttachmentDraftItem,
   type BlockedInfo,
@@ -37,6 +40,8 @@ import {
   type ComposerModelOption,
   type ComposerThinkingOption,
   type SessionStatus,
+  type TimelineEntry,
+  type TimelineStore,
   type ToolEntry,
   type TranscriptModel,
   type TurnEntry,
@@ -385,6 +390,7 @@ const SECTION_NAV = [
   { id: "user-message", label: "UserMessage" },
   { id: "attachment-drafts", label: "添加附件" },
   { id: "composer", label: "Composer" },
+  { id: "framework", label: "Framework" },
   { id: "assistant-turn", label: "AssistantTurn" },
   { id: "tool-panel", label: "ToolPanel" },
   { id: "banners", label: "Banners" },
@@ -670,6 +676,266 @@ function ComposerShowcase() {
       <p className="showcase-note">
         轻量输入框：输入 @ 选择会话/工作区，输入 / 选择技能/MCP；支持键盘上下选择、Enter/Tab 确认、Esc 关闭
         {lastContext ? `；最近选择：${lastContext}` : ""}。
+      </p>
+    </div>
+  );
+}
+
+const FRAMEWORK_ENTRIES: TimelineEntry[] = [
+  {
+    kind: "user",
+    id: "fw-u1",
+    text: "帮我分析一下测试覆盖情况，并生成一份报告。",
+    createdAt: "2026-12-21T10:00:00.000Z",
+  },
+  {
+    kind: "assistant",
+    id: "fw-a1",
+    status: "completed",
+    createdAt: "2026-12-21T10:00:01.000Z",
+    blocks: [
+      {
+        kind: "thinking",
+        id: "fw-th1",
+        text: "先扫描 tests 目录，再运行覆盖率统计。",
+      },
+      {
+        kind: "tools",
+        id: "fw-tools1",
+        tools: [
+          {
+            id: "fw-tool1",
+            name: "coverage_scan",
+            status: "ok",
+            args: { path: "tests" },
+            preview: "覆盖 42 个文件",
+          },
+          {
+            id: "fw-tool2",
+            name: "shell",
+            status: "ok",
+            args: { command: "npm test -- --coverage" },
+            output: "Tests: 54 passed\nCoverage: 78%",
+          },
+        ],
+      },
+      {
+        kind: "text",
+        id: "fw-text1",
+        text: "测试覆盖情况已经整理完成：**54 个测试全部通过**，整体覆盖率 **78%**。\n\n已生成以下文件：",
+      },
+      {
+        kind: "custom",
+        id: "fw-metric",
+        type: "metric",
+        data: { label: "测试覆盖率", value: "78%" },
+      },
+      {
+        kind: "deliverables",
+        id: "fw-deliverables",
+        items: [
+          {
+            id: "fw-d1",
+            name: "coverage-report.md",
+            path: "reports/coverage-report.md",
+            change: "created",
+            mediaType: "text/markdown",
+          },
+          {
+            id: "fw-d2",
+            name: "timeline-preview.svg",
+            path: "reports/timeline-preview.svg",
+            change: "modified",
+            preview: "/demo-timeline.svg",
+            mediaType: "image/svg+xml",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    kind: "system",
+    id: "fw-sys1",
+    text: "这是手写的中立 TimelineModel，不依赖 hibo 事件；工具、block、交付物与文案均可扩展。",
+    level: "info",
+  },
+];
+
+function FrameworkComposer({ store }: { store: TimelineStore }) {
+  const [value, setValue] = useState("");
+  const mentionSource = async (query: string): Promise<ComposerMenuGroup[]> => {
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    const q = query.trim().toLowerCase();
+    const groups: ComposerMenuGroup[] = [
+      {
+        id: "sessions",
+        label: "会话",
+        items: [
+          { id: "fw-s1", label: "整理方案讨论", description: "当前工作区 · 5 分钟前" },
+          { id: "fw-s2", label: "季度数据汇总", description: "默认目录 · 昨天" },
+        ],
+      },
+      {
+        id: "workspaces",
+        label: "工作区",
+        items: [
+          { id: "fw-w1", label: "默认目录", description: "D:\\work\\default" },
+          {
+            id: "fw-w2",
+            label: "hibo-dialogue-ui",
+            description: "D:\\Personal\\01-Codes\\hibo-dialogue-ui",
+          },
+        ],
+      },
+    ];
+    return groups
+      .map((group) => ({
+        ...group,
+        items: group.items.filter(
+          (item) =>
+            !q ||
+            [item.label, item.description ?? ""].some((value) =>
+              value.toLowerCase().includes(q),
+            ),
+        ),
+      }))
+      .filter((group) => group.items.length > 0);
+  };
+  const commandSource = async (query: string): Promise<ComposerMenuGroup[]> => {
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    const q = query.trim().toLowerCase();
+    const groups: ComposerMenuGroup[] = [
+      {
+        id: "skills",
+        label: "技能",
+        items: [
+          { id: "fw-skill-report", label: "report", description: "生成结构化汇总报告" },
+          { id: "fw-skill-review", label: "review", description: "审查代码改动与风险" },
+        ],
+      },
+      {
+        id: "mcp",
+        label: "MCP",
+        items: [
+          { id: "fw-mcp-search", label: "web_search", description: "联网搜索" },
+          { id: "fw-mcp-browser", label: "browser", description: "浏览器自动化" },
+        ],
+      },
+    ];
+    return groups
+      .map((group) => ({
+        ...group,
+        items: group.items.filter(
+          (item) =>
+            !q ||
+            [item.label, item.description ?? ""].some((value) =>
+              value.toLowerCase().includes(q),
+            ),
+        ),
+      }))
+      .filter((group) => group.items.length > 0);
+  };
+  return (
+    <Composer
+      value={value}
+      onChange={setValue}
+      onSend={() => undefined}
+      mentionSource={mentionSource}
+      commandSource={commandSource}
+      onSendPayload={(payload) => {
+        const text = payload.text.trim();
+        if (!text) return;
+        const entries = store.getSnapshot().model.entries;
+        store.setEntries([
+          ...entries,
+          {
+            kind: "user",
+            id: `fw-u-${Date.now()}`,
+            text,
+            createdAt: new Date().toISOString(),
+          },
+        ]);
+        setValue("");
+      }}
+    />
+  );
+}
+
+function FrameworkShowcase() {
+  const [store] = useState(() =>
+    createTimelineStore(FRAMEWORK_ENTRIES, { batching: false }),
+  );
+  const [event, setEvent] = useState("—");
+
+  return (
+    <div className="space-y-2">
+      <div className="h-[520px] overflow-hidden rounded-xl border border-border/60 bg-background">
+        <TimelineProvider
+          locale="zh-CN"
+          theme="light"
+          labels={{ deliverables: "生成文件", completed: "执行成功" }}
+          toolRenderers={{
+            coverage_scan: (tool) => (
+              <div className="flex items-center gap-2 rounded-md border border-border/50 bg-background px-2 py-1.5 text-xs">
+                <span className="grid size-5 place-items-center rounded bg-violet-500/10 text-[10px] font-semibold text-violet-600">
+                  C
+                </span>
+                <span className="font-medium">覆盖率扫描</span>
+                <span className="min-w-0 flex-1 truncate font-mono text-[10px] text-muted-foreground/60">
+                  {String((tool.args as { path?: string } | undefined)?.path ?? "")}
+                </span>
+                <span
+                  className={
+                    tool.status === "error" ? "text-destructive" : "text-emerald-600"
+                  }
+                >
+                  {tool.status === "ok"
+                    ? "已完成"
+                    : tool.status === "running"
+                      ? "执行中"
+                      : "失败"}
+                </span>
+              </div>
+            ),
+          }}
+          renderBlock={(block) => {
+            if (block.kind === "custom" && block.type === "metric") {
+              const data = block.data as { label?: string; value?: string } | undefined;
+              return (
+                <div className="flex items-center gap-3 rounded-lg border border-blue-500/15 bg-blue-500/5 px-3 py-2">
+                  <span className="text-[11px] text-muted-foreground">{data?.label}</span>
+                  <span className="text-lg font-semibold text-blue-600">{data?.value}</span>
+                  <span className="text-[10px] text-muted-foreground/60">
+                    由 renderBlock 自定义
+                  </span>
+                </div>
+              );
+            }
+            return undefined;
+          }}
+          onOpenDeliverable={(item) =>
+            setEvent(`onOpenDeliverable(${item.path ?? item.name})`)
+          }
+          slots={{
+            header: (
+              <header className="flex h-12 shrink-0 items-center justify-between border-b border-border/40 px-5">
+                <span className="text-sm font-medium text-foreground/90">
+                  通用时间轴 · 手写 TimelineModel
+                </span>
+                <span className="text-[11px] text-muted-foreground/60">
+                  自定义工具 / Block / 交付物 / Composer
+                </span>
+              </header>
+            ),
+            composer: <FrameworkComposer store={store} />,
+          }}
+        >
+          <TimelineChat store={store} title="通用时间轴" status="idle" className="h-full" />
+        </TimelineProvider>
+      </div>
+      <p className="showcase-note">
+        中立 TimelineModel + TimelineStore + TimelineProvider + TimelineChat：支持自定义工具渲染器、
+        自定义 block、交付物、标题槽位、Composer 异步 @ / 搜索与 onSendPayload。{event}
       </p>
     </div>
   );
@@ -1060,6 +1326,15 @@ export function App() {
           tag="输入区"
         >
           <ComposerShowcase />
+        </Section>
+
+        <Section
+          id="framework"
+          title="通用 Timeline / Store"
+          description="中立 TimelineModel + Store + Provider：自定义工具渲染器、block、交付物、标题槽位、Composer 异步 @ / 搜索与 onSendPayload。"
+          tag="框架"
+        >
+          <FrameworkShowcase />
         </Section>
 
         <Section
