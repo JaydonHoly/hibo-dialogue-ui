@@ -62,6 +62,18 @@ export interface TimelineLabels {
   toolDone: string;
   toolFailed: string;
   noOutput: string;
+  browserTitle: string;
+  browserTabs: string;
+  browserBack: string;
+  browserForward: string;
+  browserReload: string;
+  browserOpenExternal: string;
+  browserClose: string;
+  browserCloseTab: (name: string) => string;
+  browserLoading: string;
+  browserLoadFailed: string;
+  browserRetry: string;
+  browserAddress: string;
 }
 
 const zhCN: TimelineLabels = {
@@ -133,6 +145,18 @@ const zhCN: TimelineLabels = {
   toolDone: "已完成",
   toolFailed: "失败",
   noOutput: "（无输出）",
+  browserTitle: "交付物预览",
+  browserTabs: "交付物标签页",
+  browserBack: "后退",
+  browserForward: "前进",
+  browserReload: "刷新",
+  browserOpenExternal: "在浏览器中打开",
+  browserClose: "关闭查看区",
+  browserCloseTab: (name) => `关闭标签页：${name}`,
+  browserLoading: "正在加载…",
+  browserLoadFailed: "预览加载失败",
+  browserRetry: "重试",
+  browserAddress: "预览地址",
 };
 
 const en: TimelineLabels = {
@@ -206,6 +230,18 @@ const en: TimelineLabels = {
   toolDone: "Done",
   toolFailed: "Failed",
   noOutput: "(No output)",
+  browserTitle: "Deliverable preview",
+  browserTabs: "Deliverable tabs",
+  browserBack: "Back",
+  browserForward: "Forward",
+  browserReload: "Reload",
+  browserOpenExternal: "Open in browser",
+  browserClose: "Close viewer",
+  browserCloseTab: (name) => `Close tab: ${name}`,
+  browserLoading: "Loading…",
+  browserLoadFailed: "Preview failed to load",
+  browserRetry: "Retry",
+  browserAddress: "Preview address",
 };
 
 export function resolveTimelineLabels(

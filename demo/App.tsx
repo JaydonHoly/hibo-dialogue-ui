@@ -681,6 +681,51 @@ function ComposerShowcase() {
   );
 }
 
+const COVERAGE_PREVIEW_URL = `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Coverage Report</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px; background: #f7f8fb; color: #111827; font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif; }
+  .sheet { max-width: 720px; margin: 0 auto; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; background: #dcfce7; color: #166534; font-size: 12px; font-weight: 600; padding: 4px 10px; }
+  h1 { margin: 14px 0 6px; font-size: 24px; letter-spacing: -0.02em; }
+  p { margin: 0; color: #6b7280; font-size: 13px; line-height: 1.6; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 22px; }
+  .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 16px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+  .label { color: #6b7280; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .value { margin-top: 8px; font-size: 26px; font-weight: 700; letter-spacing: -0.03em; }
+  .panel { margin-top: 14px; padding: 18px; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; }
+  .row { display: flex; align-items: center; gap: 12px; margin-top: 14px; font-size: 12px; }
+  .row:first-of-type { margin-top: 0; }
+  .row .name { width: 120px; flex-shrink: 0; color: #4b5563; }
+  .track { height: 8px; flex: 1; border-radius: 999px; background: #eef2f7; overflow: hidden; }
+  .fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #60a5fa, #2563eb); }
+  .pct { width: 40px; text-align: right; color: #6b7280; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+  <div class="sheet">
+    <span class="badge">● 全部通过</span>
+    <h1>测试覆盖率报告</h1>
+    <p>由 hibo-dialogue-ui 浏览器查看区渲染 · reports/coverage-report.md</p>
+    <div class="grid">
+      <div class="card"><div class="label">Tests</div><div class="value">54</div></div>
+      <div class="card"><div class="label">Coverage</div><div class="value">78%</div></div>
+      <div class="card"><div class="label">Files</div><div class="value">42</div></div>
+    </div>
+    <div class="panel">
+      <div class="row"><span class="name">src/core</span><span class="track"><span class="fill" style="width: 92%"></span></span><span class="pct">92%</span></div>
+      <div class="row"><span class="name">src/components</span><span class="track"><span class="fill" style="width: 81%"></span></span><span class="pct">81%</span></div>
+      <div class="row"><span class="name">src/adapters</span><span class="track"><span class="fill" style="width: 68%"></span></span><span class="pct">68%</span></div>
+    </div>
+  </div>
+</body>
+</html>`)}`;
+
 const FRAMEWORK_ENTRIES: TimelineEntry[] = [
   {
     kind: "user",
@@ -722,7 +767,7 @@ const FRAMEWORK_ENTRIES: TimelineEntry[] = [
       {
         kind: "text",
         id: "fw-text1",
-        text: "测试覆盖情况已经整理完成：**54 个测试全部通过**，整体覆盖率 **78%**。\n\n已生成以下文件：",
+        text: "测试覆盖情况已经整理完成：**54 个测试全部通过**，整体覆盖率 **78%**。\n\n已生成以下文件：\n\n- [查看覆盖率报告](preview://reports/coverage-report.md)\n- [查看时间轴预览](preview://reports/timeline-preview.svg)",
       },
       {
         kind: "custom",
@@ -740,6 +785,7 @@ const FRAMEWORK_ENTRIES: TimelineEntry[] = [
             path: "reports/coverage-report.md",
             change: "created",
             mediaType: "text/markdown",
+            previewUrl: COVERAGE_PREVIEW_URL,
           },
           {
             id: "fw-d2",
@@ -747,6 +793,7 @@ const FRAMEWORK_ENTRIES: TimelineEntry[] = [
             path: "reports/timeline-preview.svg",
             change: "modified",
             preview: "/demo-timeline.svg",
+            previewUrl: "/demo-timeline.svg",
             mediaType: "image/svg+xml",
           },
         ],
@@ -916,6 +963,31 @@ function FrameworkShowcase() {
           onOpenDeliverable={(item) =>
             setEvent(`onOpenDeliverable(${item.path ?? item.name})`)
           }
+          fileBrowser={{
+            enabled: true,
+            resolveUrl: (file) => file.previewUrl ?? "",
+            resolveLink: (href) => {
+              const path = href.replace(/^preview:\/\//, "").replace(/^\.\//, "");
+              if (path.includes("coverage-report")) {
+                return {
+                  url: COVERAGE_PREVIEW_URL,
+                  title: "coverage-report.md",
+                  path: "reports/coverage-report.md",
+                };
+              }
+              if (path.includes("timeline-preview")) {
+                return {
+                  url: "/demo-timeline.svg",
+                  title: "timeline-preview.svg",
+                  path: "reports/timeline-preview.svg",
+                };
+              }
+              return null;
+            },
+            onOpenExternal: (url) =>
+              setEvent(`onOpenExternal(${url.slice(0, 42)}…)`),
+            onUnresolvedLink: (href) => setEvent(`onUnresolvedLink(${href})`),
+          }}
           slots={{
             header: (
               <header className="flex h-12 shrink-0 items-center justify-between border-b border-border/40 px-5">
@@ -935,7 +1007,8 @@ function FrameworkShowcase() {
       </div>
       <p className="showcase-note">
         中立 TimelineModel + TimelineStore + TimelineProvider + TimelineChat：支持自定义工具渲染器、
-        自定义 block、交付物、标题槽位、Composer 异步 @ / 搜索与 onSendPayload。{event}
+        自定义 block、交付物、标题槽位、Composer 异步 @ / 搜索与 onSendPayload。
+        点击交付物卡片或正文中的交付物链接，会在内嵌浏览器查看区打开预览。{event}
       </p>
     </div>
   );

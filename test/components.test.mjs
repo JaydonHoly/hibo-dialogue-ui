@@ -291,6 +291,149 @@ test("Composer async menu source shows loading then results", async () => {
   await view.unmount();
 });
 
+async function settle() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
+test("deliverable cards open the browser viewer and support tabs", async () => {
+  const view = mount(null);
+  const model = sdk.createTimelineModel([
+    {
+      kind: "assistant",
+      id: "a-browser",
+      status: "completed",
+      blocks: [
+        {
+          kind: "deliverables",
+          id: "d-browser",
+          items: [
+            {
+              id: "f1",
+              name: "report.html",
+              path: "reports/report.html",
+              change: "created",
+              previewUrl: "/preview/report.html",
+            },
+            {
+              id: "f2",
+              name: "chart.svg",
+              path: "reports/chart.svg",
+              change: "modified",
+              previewUrl: "/preview/chart.svg",
+            },
+          ],
+        },
+      ],
+    },
+  ]);
+  await view.render(
+    React.createElement(
+      sdk.TimelineProvider,
+      { locale: "en", fileBrowser: { enabled: true } },
+      React.createElement(sdk.Timeline, { model }),
+    ),
+  );
+  assert.equal(view.container.querySelector('[data-timeline-browser="true"]'), null);
+
+  await click(view.container.querySelector('button[aria-label="Open deliverable: report.html"]'));
+  await settle();
+  const browser = view.container.querySelector('[data-timeline-browser="true"]');
+  assert.ok(browser, "browser viewer should open");
+  let iframe = browser.querySelector("iframe");
+  assert.ok(iframe);
+  assert.equal(iframe.getAttribute("src"), "/preview/report.html");
+  assert.equal(iframe.getAttribute("sandbox")?.includes("allow-same-origin"), false);
+  assert.equal(browser.querySelectorAll('[role="tab"]').length, 1);
+
+  await click(view.container.querySelector('button[aria-label="Open deliverable: chart.svg"]'));
+  await settle();
+  iframe = view.container.querySelector('[data-timeline-browser="true"] iframe');
+  assert.equal(iframe.getAttribute("src"), "/preview/chart.svg");
+  assert.equal(view.container.querySelectorAll('[role="tab"]').length, 2);
+
+  const firstTab = Array.from(view.container.querySelectorAll('[role="tab"]')).find(
+    (tab) => tab.textContent?.includes("report.html"),
+  );
+  await click(firstTab);
+  iframe = view.container.querySelector('[data-timeline-browser="true"] iframe');
+  assert.equal(iframe.getAttribute("src"), "/preview/report.html");
+
+  await act(async () => {
+    window.dispatchEvent(
+      new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+  });
+  assert.equal(view.container.querySelector('[data-timeline-browser="true"]'), null);
+  await view.unmount();
+});
+
+test("Markdown deliverable links open the browser viewer; external links are left alone", async () => {
+  const unresolved = [];
+  const view = mount(null);
+  await view.render(
+    React.createElement(
+      sdk.TimelineProvider,
+      {
+        locale: "en",
+        fileBrowser: {
+          enabled: true,
+          resolveLink: (href) => {
+            if (href.includes("chart")) {
+              return {
+                url: "/preview/chart.svg",
+                title: "chart.svg",
+                path: "reports/chart.svg",
+              };
+            }
+            if (href.includes("report")) {
+              return {
+                url: "/preview/report.html",
+                title: "report.html",
+                path: "reports/report.html",
+              };
+            }
+            return null;
+          },
+          onUnresolvedLink: (href) => unresolved.push(href),
+        },
+      },
+      React.createElement(sdk.Markdown, {
+        text: "[查看报告](preview://reports/report.html) [图表](reports/chart.svg) [外部链接](https://example.com)",
+      }),
+    ),
+  );
+  await settle();
+  const anchors = Array.from(view.container.querySelectorAll("a[href]"));
+  assert.equal(anchors.length, 3);
+  const internal = anchors.find((anchor) => anchor.textContent?.includes("查看报告"));
+  assert.ok(internal, "markdown should render internal link");
+  await click(internal);
+  await settle();
+  const browser = view.container.querySelector('[data-timeline-browser="true"]');
+  assert.ok(browser, "internal deliverable link should open viewer");
+  assert.equal(browser.querySelector("iframe")?.getAttribute("src"), "/preview/report.html");
+  assert.equal(unresolved.length, 0);
+
+  const relative = anchors.find((anchor) => anchor.textContent?.includes("图表"));
+  assert.ok(relative, "markdown should render relative deliverable link");
+  await click(relative);
+  await settle();
+  assert.equal(
+    view.container.querySelector('[data-timeline-browser="true"] iframe')?.getAttribute("src"),
+    "/preview/chart.svg",
+  );
+  assert.equal(view.container.querySelectorAll('[role="tab"]').length, 2);
+
+  // External links must not be intercepted by the deliverable browser.
+  const external = anchors.find((anchor) => anchor.textContent?.includes("外部链接"));
+  const event = new dom.window.MouseEvent("click", { bubbles: true, cancelable: true });
+  external.dispatchEvent(event);
+  assert.equal(event.defaultPrevented, false);
+  await view.unmount();
+});
+
 test("legacy components use localized labels", async () => {
   const view = mount(null);
   await view.render(

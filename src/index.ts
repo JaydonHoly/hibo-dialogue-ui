@@ -10,6 +10,7 @@ export { Composer } from "./components/Composer/Composer.tsx";
 export { Conversation } from "./components/Conversation/Conversation.tsx";
 export { EmptyState } from "./components/Conversation/EmptyState.tsx";
 export { Markdown } from "./components/Conversation/Markdown.tsx";
+export type { MarkdownProps } from "./components/Conversation/Markdown.tsx";
 export { ThinkingBlock } from "./components/Conversation/ThinkingBlock.tsx";
 export { ShellTool } from "./components/tools/ShellTool.tsx";
 export { ToolCall } from "./components/tools/ToolCall.tsx";
@@ -20,9 +21,11 @@ export { UserMessage } from "./components/Conversation/UserMessage.tsx";
 export { Timeline } from "./components/Timeline/Timeline.tsx";
 export { TimelineChat } from "./components/Timeline/TimelineChat.tsx";
 export { DeliverablesBlock } from "./components/Timeline/DeliverablesBlock.tsx";
+export { DeliverableBrowser } from "./components/Timeline/DeliverableBrowser.tsx";
 export {
   TimelineProvider,
   useTimelineConfig,
+  useTimelineFileBrowser,
   useTimelineLabels,
 } from "./components/Timeline/context.tsx";
 export {
@@ -118,7 +121,15 @@ export type {
   TimelineSlots,
   TimelineTheme,
   TimelineToolRenderer,
+  TimelineFileBrowserConfig,
+  TimelineFileBrowserController,
+  TimelineFileBrowserLinkOptions,
+  TimelineFileBrowserResolvedLink,
 } from "./components/Timeline/context.tsx";
+export type {
+  DeliverableBrowserProps,
+  DeliverableBrowserTab,
+} from "./components/Timeline/DeliverableBrowser.tsx";
 export type {
   TimelineChatProps,
 } from "./components/Timeline/TimelineChat.tsx";

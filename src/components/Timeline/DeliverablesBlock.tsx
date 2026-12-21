@@ -2,7 +2,10 @@ import { attachmentVisual } from "@/components/base/attachment-visual";
 import { cn } from "@/lib/utils";
 import { attachmentView } from "../../core/format.ts";
 import type { TimelineDeliverable } from "../../core/timeline.ts";
-import type { TimelineRenderContext } from "./context.tsx";
+import {
+  useTimelineFileBrowser,
+  type TimelineRenderContext,
+} from "./context.tsx";
 
 export function DeliverablesBlock({
   items,
@@ -13,6 +16,7 @@ export function DeliverablesBlock({
   context: TimelineRenderContext;
   className?: string;
 }) {
+  const fileBrowser = useTimelineFileBrowser();
   if (items.length === 0) return null;
   const { labels, config } = context;
   return (
@@ -49,7 +53,14 @@ export function DeliverablesBlock({
               key={item.id}
               title={item.path || item.name}
               aria-label={labels.openDeliverable(item.name)}
-              onClick={() => config.onOpenDeliverable?.(item)}
+              onClick={() => {
+                void (async () => {
+                  const opened = await fileBrowser.openDeliverable(item, {
+                    entry: context.entry,
+                  });
+                  if (!opened) config.onOpenDeliverable?.(item);
+                })();
+              }}
             >
               <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-md border border-border/50 bg-muted/35">
                 {isImage && item.preview ? (

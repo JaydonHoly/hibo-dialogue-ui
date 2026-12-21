@@ -166,13 +166,66 @@ adapter.dispose();
   kind: "deliverables",
   id: "d1",
   items: [
-    { id: "file1", name: "report.md", path: "reports/report.md", change: "created", mediaType: "text/markdown" },
-    { id: "img1", name: "chart.png", preview: "blob:...", change: "modified" },
+    { id: "file1", name: "report.html", path: "reports/report.html", change: "created", previewUrl: "/preview/report.html" },
+    { id: "img1", name: "chart.svg", preview: "blob:...", previewUrl: "/preview/chart.svg", change: "modified" },
   ],
 }
 ```
 
 通过 `onOpenDeliverable(item)` 回调处理打开/定位；支持 `components.Deliverables` 或 `renderBlock` 完全替换展示。
+
+### 9.1 内嵌浏览器查看区
+
+`TimelineProvider` 配置 `fileBrowser` 后，会自动在右侧渲染浏览器样式的 `DeliverableBrowser`（窄屏全屏）：
+
+```tsx
+<TimelineProvider
+  fileBrowser={{
+    enabled: true,
+    resolveUrl: (file) => file.previewUrl ?? "",
+    resolveLink: (href) => {
+      const path = href.replace(/^preview:\/\//, "");
+      return {
+        url: `/preview/${path}`,
+        title: path.split("/").pop(),
+        path,
+      };
+    },
+    onOpenExternal: (url) => window.open(url, "_blank"),
+    onUnresolvedLink: (href) => console.warn("unresolved", href),
+    sandbox: "allow-scripts allow-forms allow-modals allow-popups allow-downloads",
+  }}
+>
+  <TimelineChat store={store} />
+</TimelineProvider>
+```
+
+功能：
+
+- 浏览器壳：标签页、后退/前进/刷新、只读地址栏、新窗口打开、关闭、加载进度、错误重试
+- 交付物卡片点击：优先使用 `previewUrl`，否则调用 `resolveUrl(file)`；浏览器禁用或无法解析时回退 `onOpenDeliverable`
+- Markdown 链接点击：
+  - 锚点 / `mailto:` / `tel:` / `javascript:` 不拦截
+  - `http(s)` 外链默认打开新窗口，不进入 iframe
+  - `preview://...` 与相对路径/本地路径由 `resolveLink(href, { entry })` 解析后进入查看区
+  - 匹配已有标签页时激活，不重复创建；`Ctrl/Cmd + 点击` 新开标签页，`Shift + 点击` 新窗口打开
+  - 无法解析时调用 `onUnresolvedLink`，阻止默认跳转
+- 为了让 Streamdown 安全渲染 `preview://` 链接，`Markdown` 会将其临时转换为允许的 HTTPS 占位形式，点击时恢复为 `preview://` 再交给查看区处理
+- iframe 默认 sandbox 不包含 `allow-same-origin`，隔离交付物脚本与宿主页面
+
+也可单独使用受控组件：
+
+```tsx
+<DeliverableBrowser
+  open={open}
+  tabs={tabs}
+  activeTabId={activeId}
+  onTabChange={setActiveId}
+  onCloseTab={closeTab}
+  onClose={close}
+  onOpenExternal={(tab) => window.open(tab.url, "_blank")}
+/>
+```
 
 ## 10. Composer
 
@@ -206,6 +259,8 @@ adapter.dispose();
 - 组件（node:test + jsdom + Vite SSR）：
   - `Timeline` 中立模型渲染、自定义工具/Block 渲染器、标签与交付物
   - `TimelineChat` 订阅 `TimelineStore` 更新
+  - `DeliverableBrowser`：交付物卡片打开浏览器、多标签切换、Esc 关闭、iframe sandbox
+  - `Markdown` 交付物链接：`preview://` 与相对路径打开查看区、外链不拦截
   - `Composer` 无模型控件时隐藏配置区、静态 mention 选择、`onSendPayload`
   - `Composer` 异步 source loading 与结果
   - 旧版 `ThinkingBlock / EmptyState / ToolStatus` 国际化

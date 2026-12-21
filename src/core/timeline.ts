@@ -31,6 +31,8 @@ export interface TimelineArtifact {
 export interface TimelineDeliverable extends TimelineArtifact {
   path?: string;
   change?: "created" | "modified";
+  previewUrl?: string;
+  previewTitle?: string;
 }
 
 export interface TimelineCustomBlock {

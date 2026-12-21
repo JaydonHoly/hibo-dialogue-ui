@@ -126,6 +126,7 @@ export const MessageResponse = memo(
       components={streamdownComponents}
       controls={streamdownControls}
       lineNumbers={false}
+      linkSafety={{ enabled: false }}
       plugins={streamdownPlugins}
       {...props}
     />

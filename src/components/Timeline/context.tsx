@@ -3,6 +3,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ComponentType,
   type ReactNode,
@@ -16,6 +17,7 @@ import {
 import type {
   TimelineAssistantEntry,
   TimelineBlock,
+  TimelineDeliverable,
   TimelineDeliverablesBlock,
   TimelineEntry,
   TimelineTextBlock,
@@ -25,6 +27,10 @@ import type {
   TimelineUserEntry,
   TimelineSystemEntry,
 } from "../../core/timeline.ts";
+import {
+  DeliverableBrowser,
+  type DeliverableBrowserTab,
+} from "./DeliverableBrowser.tsx";
 
 export interface TimelineRenderContext {
   entry: TimelineEntry;
@@ -100,6 +106,88 @@ export interface TimelineTheme {
   theme?: "light" | "dark" | "auto";
 }
 
+export interface TimelineFileBrowserResolvedLink {
+  url: string;
+  title?: string;
+  path?: string;
+}
+
+export interface TimelineFileBrowserLinkOptions {
+  entry?: TimelineEntry;
+  newTab?: boolean;
+  shiftKey?: boolean;
+  metaKey?: boolean;
+  ctrlKey?: boolean;
+}
+
+export interface TimelineFileBrowserConfig {
+  enabled?: boolean;
+  resolveUrl?: (
+    file: TimelineDeliverable,
+  ) => Promise<string> | string;
+  resolveLink?: (
+    href: string,
+    context: { entry?: TimelineEntry },
+  ) =>
+    | Promise<TimelineFileBrowserResolvedLink | null>
+    | TimelineFileBrowserResolvedLink
+    | null;
+  onOpenExternal?: (url: string) => void;
+  onUnresolvedLink?: (href: string) => void;
+  sandbox?: string;
+}
+
+export interface TimelineFileBrowserController {
+  enabled: boolean;
+  open: boolean;
+  openDeliverable: (
+    file: TimelineDeliverable,
+    context?: { entry?: TimelineEntry },
+  ) => Promise<boolean>;
+  handleLinkClick: (
+    href: string,
+    options?: TimelineFileBrowserLinkOptions,
+  ) => boolean;
+  openHref: (
+    href: string,
+    options?: TimelineFileBrowserLinkOptions,
+  ) => Promise<boolean>;
+  close: () => void;
+}
+
+const disabledFileBrowser: TimelineFileBrowserController = {
+  enabled: false,
+  open: false,
+  openDeliverable: async () => false,
+  handleLinkClick: () => false,
+  openHref: async () => false,
+  close: () => {},
+};
+
+const TimelineFileBrowserContext =
+  createContext<TimelineFileBrowserController>(disabledFileBrowser);
+
+function normalizeBrowserKey(value: string): string {
+  let normalized = value.trim();
+  try {
+    normalized = decodeURIComponent(normalized);
+  } catch {
+    // Keep the raw link when it is not valid URI encoding.
+  }
+  normalized = normalized.replace(/\\/g, "/");
+  normalized = normalized.replace(/^preview:\/\//i, "");
+  normalized = normalized.replace(/^file:\/\//i, "");
+  normalized = normalized.replace(/^\.\//, "");
+  normalized = normalized.replace(/#.*$/, "");
+  return normalized;
+}
+
+function browserTitleFromHref(href: string): string {
+  const normalized = normalizeBrowserKey(href);
+  const parts = normalized.split("/").filter(Boolean);
+  return parts[parts.length - 1] ?? normalized;
+}
+
 export interface TimelineConfig {
   locale: TimelineLocale;
   labels: TimelineLabels;
@@ -120,7 +208,8 @@ export interface TimelineConfig {
   loadAttachment?: (artifact: string) => Promise<Blob>;
   onOpenAttachment?: (artifact: string) => void;
   onRemoveAttachment?: (id: string) => void;
-  onOpenDeliverable?: (item: import("../../core/timeline.ts").TimelineDeliverable) => void;
+  onOpenDeliverable?: (item: TimelineDeliverable) => void;
+  fileBrowser?: TimelineFileBrowserConfig;
 }
 
 export interface TimelineConfigProps
@@ -175,6 +264,7 @@ export function TimelineProvider({
   onOpenAttachment,
   onRemoveAttachment,
   onOpenDeliverable,
+  fileBrowser,
   children,
 }: TimelineConfigProps) {
   const parent = useContext(TimelineConfigContext);
@@ -183,6 +273,192 @@ export function TimelineProvider({
     [locale, labels],
   );
   const resolvedTheme = useResolvedTheme(theme);
+  const resolvedFileBrowser = fileBrowser ?? parent?.fileBrowser;
+  const browserEnabled = Boolean(
+    resolvedFileBrowser && resolvedFileBrowser.enabled !== false,
+  );
+  const [browserTabs, setBrowserTabs] = useState<DeliverableBrowserTab[]>([]);
+  const [browserActiveId, setBrowserActiveId] = useState<string | null>(null);
+  const [browserOpen, setBrowserOpen] = useState(false);
+  const browserSeq = useRef(0);
+
+  function activateBrowserTab(id: string) {
+    setBrowserActiveId(id);
+    setBrowserOpen(true);
+  }
+
+  function findBrowserTab(href: string): DeliverableBrowserTab | undefined {
+    const key = normalizeBrowserKey(href);
+    return browserTabs.find((tab) => {
+      if (tab.url === href) return true;
+      if (normalizeBrowserKey(tab.url) === key) return true;
+      if (tab.path && normalizeBrowserKey(tab.path) === key) return true;
+      return false;
+    });
+  }
+
+  function openBrowserTarget(
+    target: { url: string; title: string; path?: string },
+    newTab = false,
+  ): boolean {
+    if (!browserEnabled) return false;
+    const key = normalizeBrowserKey(target.path ?? target.url);
+    if (!newTab) {
+      const existing = browserTabs.find((tab) => {
+        if (tab.url === target.url) return true;
+        if (tab.path && normalizeBrowserKey(tab.path) === key) return true;
+        return normalizeBrowserKey(tab.url) === key;
+      });
+      if (existing) {
+        activateBrowserTab(existing.id);
+        return true;
+      }
+    }
+    const tab: DeliverableBrowserTab = {
+      id: `file-tab-${browserSeq.current + 1}`,
+      title: target.title,
+      url: target.url,
+      path: target.path,
+    };
+    browserSeq.current += 1;
+    setBrowserTabs([...browserTabs, tab]);
+    activateBrowserTab(tab.id);
+    return true;
+  }
+
+  function openExternalUrl(url: string) {
+    if (resolvedFileBrowser?.onOpenExternal) {
+      resolvedFileBrowser.onOpenExternal(url);
+      return;
+    }
+    if (typeof window !== "undefined") {
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
+  }
+
+  async function openBrowserDeliverable(
+    file: TimelineDeliverable,
+  ): Promise<boolean> {
+    if (!browserEnabled) return false;
+    let url = file.previewUrl?.trim();
+    if (!url && resolvedFileBrowser?.resolveUrl) {
+      try {
+        const resolved = await resolvedFileBrowser.resolveUrl(file);
+        if (typeof resolved === "string") url = resolved.trim();
+      } catch {
+        url = undefined;
+      }
+    }
+    if (!url) return false;
+    return openBrowserTarget({
+      url,
+      title: file.previewTitle ?? file.name,
+      path: file.path ?? file.name,
+    });
+  }
+
+  async function openBrowserHref(
+    href: string,
+    options: TimelineFileBrowserLinkOptions = {},
+  ): Promise<boolean> {
+    if (!browserEnabled) return false;
+    const newTab = Boolean(options.newTab || options.metaKey || options.ctrlKey);
+    if (!newTab) {
+      const existing = findBrowserTab(href);
+      if (existing) {
+        activateBrowserTab(existing.id);
+        return true;
+      }
+    }
+    let resolved: TimelineFileBrowserResolvedLink | null = null;
+    if (resolvedFileBrowser?.resolveLink) {
+      try {
+        resolved = await resolvedFileBrowser.resolveLink(href, {
+          entry: options.entry,
+        });
+      } catch {
+        resolved = null;
+      }
+    }
+    if (!resolved?.url) {
+      resolvedFileBrowser?.onUnresolvedLink?.(href);
+      return false;
+    }
+    if (options.shiftKey) {
+      openExternalUrl(resolved.url);
+      return true;
+    }
+    return openBrowserTarget(
+      {
+        url: resolved.url,
+        title: resolved.title ?? browserTitleFromHref(href),
+        path: resolved.path ?? browserTitleFromHref(href),
+      },
+      newTab,
+    );
+  }
+
+  function handleBrowserLinkClick(
+    href: string,
+    options: TimelineFileBrowserLinkOptions = {},
+  ): boolean {
+    if (!browserEnabled) return false;
+    const trimmed = href.trim();
+    if (!trimmed || trimmed.startsWith("#")) return false;
+    if (/^(mailto:|tel:|javascript:|data:)/i.test(trimmed)) return false;
+    const external = /^https?:\/\//i.test(trimmed);
+    if (external) {
+      const existing = findBrowserTab(trimmed);
+      if (existing) {
+        activateBrowserTab(existing.id);
+        return true;
+      }
+      return false;
+    }
+    const newTab = Boolean(options.newTab || options.metaKey || options.ctrlKey);
+    if (!newTab) {
+      const existing = findBrowserTab(trimmed);
+      if (existing) {
+        activateBrowserTab(existing.id);
+        return true;
+      }
+    }
+    void openBrowserHref(trimmed, options);
+    return true;
+  }
+
+  function closeBrowserTab(id: string) {
+    const index = browserTabs.findIndex((tab) => tab.id === id);
+    if (index < 0) return;
+    const remaining = browserTabs.filter((tab) => tab.id !== id);
+    if (remaining.length === 0) {
+      setBrowserTabs([]);
+      setBrowserActiveId(null);
+      setBrowserOpen(false);
+      return;
+    }
+    setBrowserTabs(remaining);
+    if (browserActiveId === id) {
+      const fallback = remaining[Math.min(index, remaining.length - 1)] ?? remaining[0];
+      setBrowserActiveId(fallback?.id ?? null);
+    }
+  }
+
+  function closeBrowser() {
+    setBrowserTabs([]);
+    setBrowserActiveId(null);
+    setBrowserOpen(false);
+  }
+
+  const fileBrowserController: TimelineFileBrowserController = {
+    enabled: browserEnabled,
+    open: browserOpen && browserTabs.length > 0,
+    openDeliverable: openBrowserDeliverable,
+    handleLinkClick: handleBrowserLinkClick,
+    openHref: openBrowserHref,
+    close: closeBrowser,
+  };
+
   const config = useMemo<TimelineConfig>(
     () => ({
       locale,
@@ -202,6 +478,7 @@ export function TimelineProvider({
       onOpenAttachment: onOpenAttachment ?? parent?.onOpenAttachment,
       onRemoveAttachment: onRemoveAttachment ?? parent?.onRemoveAttachment,
       onOpenDeliverable: onOpenDeliverable ?? parent?.onOpenDeliverable,
+      fileBrowser: resolvedFileBrowser,
     }),
     [
       locale,
@@ -219,19 +496,37 @@ export function TimelineProvider({
       onOpenAttachment,
       onRemoveAttachment,
       onOpenDeliverable,
+      resolvedFileBrowser,
     ],
   );
   return (
     <TimelineConfigContext.Provider value={config}>
-      <div
-        className={cn(
-          "hibo-timeline-theme contents",
-          resolvedTheme === "dark" && "dark",
-        )}
-        data-timeline-theme={resolvedTheme}
-      >
-        {children}
-      </div>
+      <TimelineFileBrowserContext.Provider value={fileBrowserController}>
+        <div
+          className={cn(
+            "hibo-timeline-theme contents",
+            resolvedTheme === "dark" && "dark",
+          )}
+          data-timeline-theme={resolvedTheme}
+        >
+          {children}
+          {browserEnabled ? (
+            <DeliverableBrowser
+              open={browserOpen && browserTabs.length > 0}
+              tabs={browserTabs}
+              activeTabId={browserActiveId}
+              labels={resolvedLabels}
+              sandbox={resolvedFileBrowser?.sandbox}
+              onTabChange={(id) => {
+                setBrowserActiveId(id);
+              }}
+              onCloseTab={closeBrowserTab}
+              onClose={closeBrowser}
+              onOpenExternal={(tab) => openExternalUrl(tab.url)}
+            />
+          ) : null}
+        </div>
+      </TimelineFileBrowserContext.Provider>
     </TimelineConfigContext.Provider>
   );
 }
@@ -242,6 +537,10 @@ export function useTimelineConfig(): TimelineConfig {
 
 export function useTimelineLabels(): TimelineLabels {
   return useTimelineConfig().labels;
+}
+
+export function useTimelineFileBrowser(): TimelineFileBrowserController {
+  return useContext(TimelineFileBrowserContext);
 }
 
 export interface TimelineRenderOptions {

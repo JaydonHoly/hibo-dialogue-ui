@@ -7,7 +7,7 @@ import {
   MessageContent,
 } from "@/components/base/message";
 import { Shimmer } from "@/components/base/shimmer";
-import { Markdown } from "@/components/Conversation/Markdown";
+import { Markdown, type MarkdownProps } from "@/components/Conversation/Markdown";
 import { ThinkingBlock } from "@/components/Conversation/ThinkingBlock";
 import { UserMessage } from "@/components/Conversation/UserMessage";
 import { ShellTool, isShellTool } from "@/components/tools/ShellTool";
@@ -35,6 +35,7 @@ import { DeliverablesBlock } from "./DeliverablesBlock";
 import {
   TimelineConfigContext,
   useTimelineConfig,
+  useTimelineFileBrowser,
   type TimelineProcessBlock,
   type TimelineRenderContext,
   type TimelineSlots,
@@ -338,6 +339,7 @@ function groupAssistantBlocks(blocks: TimelineBlock[]): AssistantGroup[] {
 function renderAssistantBlock(
   block: Exclude<TimelineBlock, TimelineProcessBlock>,
   context: TimelineRenderContext,
+  onLinkClick?: MarkdownProps["onLinkClick"],
 ) {
   const custom = context.config.renderBlock?.(block, context);
   if (custom !== undefined) return custom;
@@ -354,7 +356,11 @@ function renderAssistantBlock(
           config.classNames.text,
         )}
       >
-        <Markdown text={block.text} streaming={Boolean(block.streaming)} />
+        <Markdown
+          text={block.text}
+          streaming={Boolean(block.streaming)}
+          onLinkClick={onLinkClick}
+        />
       </div>
     );
   }
@@ -417,6 +423,15 @@ function DefaultAssistantEntry({
   context: TimelineRenderContext;
 }) {
   const { config, labels } = context;
+  const fileBrowser = useTimelineFileBrowser();
+  const handleLinkClick: MarkdownProps["onLinkClick"] = (href, event) =>
+    fileBrowser.handleLinkClick(href, {
+      entry,
+      newTab: event.metaKey || event.ctrlKey,
+      metaKey: event.metaKey,
+      ctrlKey: event.ctrlKey,
+      shiftKey: event.shiftKey,
+    });
   const groups = useMemo(() => groupAssistantBlocks(entry.blocks), [entry.blocks]);
   const fullText = useMemo(
     () =>
@@ -468,6 +483,7 @@ function DefaultAssistantEntry({
               {renderAssistantBlock(
                 group.block as Exclude<TimelineBlock, TimelineProcessBlock>,
                 context,
+                handleLinkClick,
               )}
             </div>
           );
@@ -494,7 +510,7 @@ function DefaultAssistantEntry({
         (entry.status === "completed" || entry.status === "failed") &&
         entry.endText ? (
           <div className="text-[14px] font-normal leading-[1.65]">
-            <Markdown text={entry.endText} />
+            <Markdown text={entry.endText} onLinkClick={handleLinkClick} />
           </div>
         ) : null}
         {config.slots.assistantActions?.(entry)}
