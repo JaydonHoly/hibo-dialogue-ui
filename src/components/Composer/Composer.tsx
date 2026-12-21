@@ -132,6 +132,13 @@ export function Composer({
   const thinkingLabel =
     thinkingOptions.find((option) => option.value === thinking)?.label ?? "关闭";
   const modelChoices = models.map((option) => option.id);
+  const disabledSendStyle = sendDisabled
+    ? {
+        backgroundColor: "color-mix(in srgb, var(--blue) 14%, transparent)",
+        color: "color-mix(in srgb, var(--blue) 55%, transparent)",
+        boxShadow: "inset 0 0 0 1px color-mix(in srgb, var(--blue) 18%, transparent)",
+      }
+    : undefined;
   if (model && !modelChoices.includes(model)) modelChoices.unshift(model);
   const busySwitching = switchingModel !== null || switchingThinking !== null;
 
@@ -512,10 +519,11 @@ export function Composer({
             className={cn(
               "grid size-6 shrink-0 place-items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               sendDisabled
-                ? "bg-muted text-muted-foreground/75 ring-1 ring-inset ring-border/60"
+                ? undefined
                 : "bg-[var(--blue)] text-white hover:bg-[var(--blue-strong)]",
               disabledBase && "opacity-50",
             )}
+            style={disabledSendStyle}
             type="button"
             aria-label={stops ? "停止" : "发送"}
             title={stops ? "停止" : running ? "插话（Enter）" : "发送（Enter）"}
@@ -527,17 +535,11 @@ export function Composer({
           >
             {stops ? (
               <SquareIcon
-                className={cn(
-                  "size-2.5",
-                  sendDisabled ? "text-muted-foreground/75" : "text-white",
-                )}
+                className={cn("size-2.5", !sendDisabled && "text-white")}
               />
             ) : (
               <ArrowUpIcon
-                className={cn(
-                  "size-3.5",
-                  sendDisabled ? "text-muted-foreground/75" : "text-white",
-                )}
+                className={cn("size-3.5", !sendDisabled && "text-white")}
                 strokeWidth={2.25}
               />
             )}
