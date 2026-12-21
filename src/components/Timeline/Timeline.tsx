@@ -215,7 +215,7 @@ function DefaultActivityFold({
       <CollapsibleTrigger
         aria-label={labels.processTitle}
         className={cn(
-          "group/head flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/40",
+          "group/head -mx-2 flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/40",
           config.classNames.processHeader,
         )}
       >
@@ -227,7 +227,7 @@ function DefaultActivityFold({
         />
         <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground/40 transition-transform group-data-[open]/process:rotate-90" />
       </CollapsibleTrigger>
-      <CollapsibleContent className="data-[closed]:fade-out-0 data-[closed]:slide-out-to-top-2 data-[open]:slide-in-from-top-2 outline-none data-[closed]:animate-out data-[open]:animate-in">
+      <CollapsibleContent>
         <div
           className={cn(
             "ml-2 mt-1 max-h-96 space-y-1.5 overflow-y-auto overscroll-contain border-l border-border/40 pb-1 pl-3 pr-1",
