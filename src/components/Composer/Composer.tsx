@@ -275,16 +275,16 @@ export function Composer({
       ) : null}
       <div
         className={cn(
-          "rounded-[18px] border border-border/60 bg-background px-3 pb-2 pt-2.5 transition-colors focus-within:border-border hover:border-border/80",
+          "rounded-2xl border border-border/60 bg-background px-2 pb-1.5 pt-2 transition-colors focus-within:border-border hover:border-border/80",
           disabledBase && "opacity-70",
         )}
       >
         {attachments.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-1.5 px-0.5 pb-1.5">
+          <div className="flex flex-wrap items-center gap-1 px-1.5 pb-1">
             {attachments.map((item) => (
               <span
                 className={cn(
-                  "inline-flex h-6 max-w-full items-center gap-1 rounded-md bg-muted/55 pl-1.5 pr-0.5 text-[11px] text-muted-foreground",
+                  "inline-flex h-5 max-w-full items-center gap-1 rounded-md bg-muted/40 pl-1.5 pr-0.5 text-[10.5px] text-muted-foreground/85",
                   item.error && "bg-destructive/10 text-destructive",
                 )}
                 key={item.id}
@@ -303,7 +303,7 @@ export function Composer({
                 ) : null}
                 {onRemoveAttachment ? (
                   <button
-                    className="grid size-4 shrink-0 place-items-center rounded text-muted-foreground/70 transition-colors hover:bg-background/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="grid size-3.5 shrink-0 place-items-center rounded text-muted-foreground/55 transition-colors hover:bg-background/70 hover:text-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     type="button"
                     aria-label={`移除附件：${item.name}`}
                     title={`移除附件：${item.name}`}
@@ -319,7 +319,7 @@ export function Composer({
         <textarea
           ref={textareaRef}
           rows={1}
-          className="block min-h-6 max-h-40 w-full resize-none bg-transparent px-0.5 py-0.5 text-[14px] leading-6 tracking-[0.003em] outline-none placeholder:font-light placeholder:text-muted-foreground/65 disabled:cursor-not-allowed"
+          className="block min-h-6 max-h-40 w-full resize-none bg-transparent px-1.5 py-0.5 text-[14px] leading-6 tracking-[0.003em] text-foreground outline-none placeholder:font-light placeholder:text-muted-foreground/55 disabled:cursor-not-allowed"
           placeholder={placeholderText}
           aria-label="消息输入框"
           value={value}
@@ -333,25 +333,25 @@ export function Composer({
             }
           }}
         />
-        <div className="mt-1 flex items-center gap-0.5">
+        <div className="mt-0.5 flex items-center gap-0.5">
           {onAttachFiles ? (
             <button
-              className="grid size-7 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground/65 transition-colors hover:bg-muted/60 hover:text-foreground/80 disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               type="button"
               aria-label="添加附件"
               title="添加附件"
               disabled={disabledBase || loadingSession}
               onClick={() => fileInputRef.current?.click()}
             >
-              <PlusIcon className="size-4" />
+              <PlusIcon className="size-3.5" />
             </button>
           ) : null}
-          <div ref={menusRef} className="flex min-w-0 items-center gap-0.5">
+          <div ref={menusRef} className="flex min-w-0 items-center gap-0">
             <div className="relative">
               <button
                 className={cn(
-                  "flex h-7 max-w-[210px] items-center gap-1 rounded-lg px-2 text-[11.5px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  menu === "model" ? "bg-muted text-foreground" : undefined,
+                  "flex h-6 max-w-[200px] items-center gap-0.5 rounded-md px-1.5 text-[11px] text-muted-foreground/70 transition-colors hover:bg-muted/60 hover:text-foreground/80 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  menu === "model" ? "bg-muted/60 text-foreground/75" : undefined,
                 )}
                 type="button"
                 aria-haspopup="menu"
@@ -360,10 +360,10 @@ export function Composer({
                 disabled={busySwitching}
                 onClick={() => toggleMenu("model")}
               >
-                <span className="truncate">{modelLabel}</span>
+                <span className="truncate text-muted-foreground/85">{modelLabel}</span>
                 <ChevronDownIcon
                   className={cn(
-                    "size-3 shrink-0 opacity-60 transition-transform",
+                    "size-3 shrink-0 opacity-45 transition-transform",
                     menu === "model" && "rotate-180",
                   )}
                 />
@@ -456,8 +456,8 @@ export function Composer({
             <div className="relative">
               <button
                 className={cn(
-                  "flex h-7 items-center gap-1 rounded-lg px-2 text-[11.5px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  menu === "thinking" ? "bg-muted text-foreground" : undefined,
+                  "flex h-6 items-center gap-0.5 rounded-md px-1.5 text-[11px] text-muted-foreground/70 transition-colors hover:bg-muted/60 hover:text-foreground/80 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  menu === "thinking" ? "bg-muted/60 text-foreground/75" : undefined,
                 )}
                 type="button"
                 aria-haspopup="menu"
@@ -466,12 +466,12 @@ export function Composer({
                 disabled={busySwitching}
                 onClick={() => toggleMenu("thinking")}
               >
-                <span className="text-muted-foreground/60">思考</span>
-                <span className="text-muted-foreground/40">·</span>
-                <span className="font-medium text-foreground/80">{thinkingLabel}</span>
+                <span className="text-muted-foreground/55">思考</span>
+                <span className="text-muted-foreground/35">·</span>
+                <span className="text-muted-foreground/85">{thinkingLabel}</span>
                 <ChevronDownIcon
                   className={cn(
-                    "size-3 shrink-0 opacity-60 transition-transform",
+                    "size-3 shrink-0 opacity-45 transition-transform",
                     menu === "thinking" && "rotate-180",
                   )}
                 />
@@ -512,10 +512,10 @@ export function Composer({
           <span className="flex-1" />
           <button
             className={cn(
-              "grid size-7 shrink-0 place-items-center rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "grid size-6 shrink-0 place-items-center rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               sendDisabled
-                ? "bg-muted text-muted-foreground/50"
-                : "bg-foreground text-background hover:opacity-85",
+                ? "bg-muted/60 text-muted-foreground/35"
+                : "bg-foreground text-background hover:opacity-80",
               disabledBase && "opacity-50",
             )}
             type="button"
@@ -527,7 +527,7 @@ export function Composer({
               else if (!sendDisabled) onSend();
             }}
           >
-            {stops ? <SquareIcon className="size-3" /> : <ArrowUpIcon className="size-4" />}
+            {stops ? <SquareIcon className="size-2.5" /> : <ArrowUpIcon className="size-3.5" />}
           </button>
         </div>
       </div>
