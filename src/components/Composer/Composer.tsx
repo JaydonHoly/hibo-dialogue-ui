@@ -11,7 +11,6 @@ import {
   PlusIcon,
   RefreshCwIcon,
   SettingsIcon,
-  SquareIcon,
 } from "lucide-react";
 
 export interface ComposerAttachment {
@@ -773,8 +772,11 @@ export function Composer({
             }}
           >
             {stops ? (
-              <SquareIcon
-                className={cn("size-2.5", !sendDisabled && "text-white")}
+              <span
+                className={cn(
+                  "block size-2 rounded-[2px]",
+                  sendDisabled ? "bg-current" : "bg-white",
+                )}
               />
             ) : (
               <ArrowUpIcon
