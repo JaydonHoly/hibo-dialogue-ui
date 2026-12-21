@@ -467,8 +467,6 @@ export function Composer({
                 disabled={busySwitching}
                 onClick={() => toggleMenu("thinking")}
               >
-                <span className="text-muted-foreground/55">思考</span>
-                <span className="text-muted-foreground/35">·</span>
                 <span className="text-muted-foreground/85">{thinkingLabel}</span>
                 <ChevronDownIcon
                   className={cn(
