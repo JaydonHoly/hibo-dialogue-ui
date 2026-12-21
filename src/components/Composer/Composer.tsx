@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AttachmentDraftList } from "@/components/base/attachment-draft-list";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
@@ -40,6 +40,30 @@ export interface ComposerActionResult {
   error?: string;
 }
 
+export interface ComposerMenuItem {
+  id: string;
+  label: string;
+  description?: string;
+  icon?: ReactNode;
+  keywords?: string[];
+  insertText?: string | null;
+}
+
+export interface ComposerMenuGroup {
+  id: string;
+  label: string;
+  items: ComposerMenuItem[];
+}
+
+export interface ComposerContextSelection {
+  trigger: "@" | "/";
+  item: ComposerMenuItem;
+  groupId: string;
+  query: string;
+  start: number;
+  end: number;
+}
+
 export interface ComposerProps {
   value: string;
   onChange: (value: string) => void;
@@ -71,6 +95,9 @@ export interface ComposerProps {
   thinkingOptions?: ComposerThinkingOption[];
   onSwitchThinking?: (thinking: string) => Promise<ComposerActionResult> | ComposerActionResult;
   onOpenSettings?: () => void;
+  mentionGroups?: ComposerMenuGroup[];
+  commandGroups?: ComposerMenuGroup[];
+  onContextSelect?: (selection: ComposerContextSelection) => void;
   className?: string;
 }
 
@@ -105,12 +132,24 @@ export function Composer({
   thinkingOptions = [],
   onSwitchThinking,
   onOpenSettings,
+  mentionGroups,
+  commandGroups,
+  onContextSelect,
   className,
 }: ComposerProps) {
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const menusRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
   const discoverSeq = useRef(0);
+  const [trigger, setTrigger] = useState<{
+    kind: "@" | "/";
+    start: number;
+    end: number;
+    query: string;
+  } | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
   const [menuView, setMenuView] = useState<"root" | "models" | "thinking" | null>(null);
   const [models, setModels] = useState<ComposerModelOption[]>([]);
   const [modelsLoading, setModelsLoading] = useState(false);
@@ -145,6 +184,30 @@ export function Composer({
     : undefined;
   if (model && !modelChoices.includes(model)) modelChoices.unshift(model);
   const busySwitching = switchingModel !== null || switchingThinking !== null;
+  const menuSourceGroups = trigger
+    ? trigger.kind === "@"
+      ? mentionGroups
+      : commandGroups
+    : undefined;
+  const normalizedQuery = trigger?.query.trim().toLowerCase() ?? "";
+  const filteredGroups = menuSourceGroups
+    ? menuSourceGroups
+        .map((group) => ({
+          ...group,
+          items: group.items.filter((item) => {
+            if (!normalizedQuery) return true;
+            return [item.label, item.description ?? "", ...(item.keywords ?? [])].some((value) =>
+              value.toLowerCase().includes(normalizedQuery),
+            );
+          }),
+        }))
+        .filter((group) => group.items.length > 0)
+    : [];
+  const flatItems = filteredGroups.flatMap((group) =>
+    group.items.map((item) => ({ item, groupId: group.id })),
+  );
+  const menuOpen = Boolean(trigger && menuSourceGroups);
+  const activeMenuIndex = flatItems.length === 0 ? 0 : Math.min(activeIndex, flatItems.length - 1);
 
   useEffect(() => {
     const element = textareaRef.current;
@@ -156,6 +219,38 @@ export function Composer({
   useEffect(() => {
     if (focusSignal > 0) textareaRef.current?.focus();
   }, [focusSignal]);
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [trigger?.kind, trigger?.query]);
+
+  useEffect(() => {
+    if (!value) setTrigger(null);
+  }, [value]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onPointerDown(event: PointerEvent) {
+      if (!(event.target instanceof Element)) return;
+      if (!rootRef.current?.contains(event.target)) setTrigger(null);
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setTrigger(null);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuOpen]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    panelRef.current
+      ?.querySelector<HTMLElement>('[data-active="true"]')
+      ?.scrollIntoView({ block: "nearest" });
+  }, [menuOpen, activeMenuIndex, trigger?.query]);
 
   useEffect(() => {
     if (!menuView) return;
@@ -271,13 +366,70 @@ export function Composer({
     }
   }
 
+  function syncTrigger(nextValue: string, caret: number | null) {
+    if (caret === null) {
+      setTrigger(null);
+      return;
+    }
+    const before = nextValue.slice(0, caret);
+    const match = /(^|[\s\n])([@/])([^\s\n]*)$/.exec(before);
+    if (!match) {
+      setTrigger(null);
+      return;
+    }
+    const kind = match[2] as "@" | "/";
+    const groups = kind === "@" ? mentionGroups : commandGroups;
+    if (!groups) {
+      setTrigger(null);
+      return;
+    }
+    const query = match[3] ?? "";
+    setMenuView(null);
+    setTrigger({
+      kind,
+      start: caret - query.length - 1,
+      end: caret,
+      query,
+    });
+  }
+
+  function selectMenuItem(entry: { item: ComposerMenuItem; groupId: string }) {
+    const current = trigger;
+    if (!current) return;
+    const rawText =
+      entry.item.insertText === undefined
+        ? `${current.kind}${entry.item.label}`
+        : entry.item.insertText;
+    const replacement =
+      rawText === null ? "" : /\s$/.test(rawText) ? rawText : `${rawText} `;
+    const nextValue = `${value.slice(0, current.start)}${replacement}${value.slice(current.end)}`;
+    const cursor = current.start + replacement.length;
+    onContextSelect?.({
+      trigger: current.kind,
+      item: entry.item,
+      groupId: entry.groupId,
+      query: current.query,
+      start: current.start,
+      end: current.end,
+    });
+    setTrigger(null);
+    setActiveIndex(0);
+    onChange(nextValue);
+    requestAnimationFrame(() => {
+      const element = textareaRef.current;
+      if (!element) return;
+      element.focus();
+      element.setSelectionRange(cursor, cursor);
+    });
+  }
+
   function submitFromKeyboard() {
     if (stops || sendDisabled) return;
     onSend();
   }
 
   return (
-    <div className={cn("mx-auto w-full max-w-[760px]", className)}>
+    <div ref={rootRef} className={cn("relative mx-auto w-full max-w-[760px]", className)}>
       {onAttachFiles ? (
         <input
           ref={fileInputRef}
@@ -330,9 +482,46 @@ export function Composer({
           aria-label="消息输入框"
           value={value}
           disabled={disabledBase}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) => {
+            const nextValue = event.target.value;
+            onChange(nextValue);
+            syncTrigger(nextValue, event.target.selectionStart);
+          }}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+            if (menuOpen) {
+              if (event.key === "ArrowDown") {
+                event.preventDefault();
+                setActiveIndex((index) => {
+                  const length = flatItems.length;
+                  if (length === 0) return 0;
+                  const current = Math.min(index, length - 1);
+                  return (current + 1) % length;
+                });
+                return;
+              }
+              if (event.key === "ArrowUp") {
+                event.preventDefault();
+                setActiveIndex((index) => {
+                  const length = flatItems.length;
+                  if (length === 0) return 0;
+                  const current = Math.min(index, length - 1);
+                  return (current - 1 + length) % length;
+                });
+                return;
+              }
+              if (event.key === "Enter" || event.key === "Tab") {
+                event.preventDefault();
+                const entry = flatItems[activeMenuIndex];
+                if (entry) selectMenuItem(entry);
+                return;
+              }
+              if (event.key === "Escape") {
+                event.preventDefault();
+                setTrigger(null);
+                return;
+              }
+            }
             if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();
               submitFromKeyboard();
@@ -596,6 +785,65 @@ export function Composer({
           </button>
         </div>
       </div>
+      {menuOpen && trigger ? (
+        <div
+          className="absolute bottom-full left-0 z-50 mb-2 w-[min(360px,100%)] overflow-hidden rounded-xl border border-border/70 bg-popover p-1 text-popover-foreground shadow-lg shadow-black/5"
+          role="listbox"
+          aria-label={trigger.kind === "@" ? "选择上下文" : "选择工具"}
+        >
+          <div ref={panelRef} className="max-h-[260px] overflow-y-auto">
+            {flatItems.length === 0 ? (
+              <div className="px-3 py-4 text-center text-[11px] text-muted-foreground/70">
+                无匹配结果
+              </div>
+            ) : (
+              filteredGroups.map((group) => (
+                <div key={group.id} role="group" aria-label={group.label}>
+                  <div className="px-2 pb-0.5 pt-1.5 text-[10.5px] font-medium text-muted-foreground/65">
+                    {group.label}
+                  </div>
+                  {group.items.map((item) => {
+                    const entryIndex = flatItems.findIndex(
+                      (entry) => entry.item === item && entry.groupId === group.id,
+                    );
+                    const active = entryIndex === activeMenuIndex;
+                    return (
+                      <button
+                        className={cn(
+                          "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          active
+                            ? "bg-muted/70 text-foreground"
+                            : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                        )}
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        data-active={active || undefined}
+                        key={`${group.id}-${item.id}`}
+                        onMouseEnter={() => setActiveIndex(entryIndex)}
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => selectMenuItem({ item, groupId: group.id })}
+                      >
+                        <span className="grid size-6 shrink-0 place-items-center rounded-md bg-muted/50 text-[11px] font-medium text-muted-foreground/80">
+                          {item.icon ?? trigger.kind}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-xs">{item.label}</span>
+                          {item.description ? (
+                            <span className="block truncate text-[10.5px] text-muted-foreground/65">
+                              {item.description}
+                            </span>
+                          ) : null}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -70,6 +70,9 @@ export type { AttachmentKind, AttachmentView } from "./core/format.ts";
 export type {
   ComposerActionResult,
   ComposerAttachment,
+  ComposerContextSelection,
+  ComposerMenuGroup,
+  ComposerMenuItem,
   ComposerModelOption,
   ComposerProps,
   ComposerThinkingOption,

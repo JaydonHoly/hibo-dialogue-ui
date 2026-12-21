@@ -1,5 +1,12 @@
 import { useMemo, useState } from "react";
-import { CheckIcon, CopyIcon } from "lucide-react";
+import {
+  CheckIcon,
+  CopyIcon,
+  FolderIcon,
+  MessageSquareIcon,
+  PlugIcon,
+  SparklesIcon,
+} from "lucide-react";
 import {
   AttachmentDraftList,
   AssistantTurn,
@@ -26,6 +33,7 @@ import {
   type AttachmentDraftItem,
   type BlockedInfo,
   type ComposerAttachment,
+  type ComposerMenuGroup,
   type ComposerModelOption,
   type ComposerThinkingOption,
   type SessionStatus,
@@ -498,11 +506,90 @@ const COMPOSER_THINKING: ComposerThinkingOption[] = [
   { value: "max", label: "最高" },
 ];
 
+const COMPOSER_MENTION_GROUPS: ComposerMenuGroup[] = [
+  {
+    id: "sessions",
+    label: "会话",
+    items: [
+      {
+        id: "session-plan",
+        label: "整理方案讨论",
+        description: "当前工作区 · 5 分钟前",
+        icon: <MessageSquareIcon className="size-3.5" />,
+      },
+      {
+        id: "session-quarter",
+        label: "季度数据汇总",
+        description: "默认目录 · 昨天",
+        icon: <MessageSquareIcon className="size-3.5" />,
+      },
+    ],
+  },
+  {
+    id: "workspaces",
+    label: "工作区",
+    items: [
+      {
+        id: "workspace-default",
+        label: "默认目录",
+        description: "D:\\work\\default",
+        icon: <FolderIcon className="size-3.5" />,
+      },
+      {
+        id: "workspace-sdk",
+        label: "hibo-dialogue-ui",
+        description: "D:\\Personal\\01-Codes\\hibo-dialogue-ui",
+        icon: <FolderIcon className="size-3.5" />,
+      },
+    ],
+  },
+];
+
+const COMPOSER_COMMAND_GROUPS: ComposerMenuGroup[] = [
+  {
+    id: "skills",
+    label: "技能",
+    items: [
+      {
+        id: "skill-report",
+        label: "report",
+        description: "生成结构化汇总报告",
+        icon: <SparklesIcon className="size-3.5" />,
+      },
+      {
+        id: "skill-review",
+        label: "review",
+        description: "审查代码改动与风险",
+        icon: <SparklesIcon className="size-3.5" />,
+      },
+    ],
+  },
+  {
+    id: "mcp",
+    label: "MCP",
+    items: [
+      {
+        id: "mcp-search",
+        label: "web_search",
+        description: "联网搜索",
+        icon: <PlugIcon className="size-3.5" />,
+      },
+      {
+        id: "mcp-browser",
+        label: "browser",
+        description: "浏览器自动化",
+        icon: <PlugIcon className="size-3.5" />,
+      },
+    ],
+  },
+];
+
 function ComposerShowcase() {
   const [value, setValue] = useState("");
   const [model, setModel] = useState("deepseek-flash");
   const [thinking, setThinking] = useState("medium");
   const [running, setRunning] = useState(false);
+  const [lastContext, setLastContext] = useState<string | null>(null);
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([
     {
       id: "demo-image",
@@ -574,9 +661,15 @@ function ComposerShowcase() {
         thinkingOptions={COMPOSER_THINKING}
         onSwitchThinking={switchThinking}
         onOpenSettings={() => undefined}
+        mentionGroups={COMPOSER_MENTION_GROUPS}
+        commandGroups={COMPOSER_COMMAND_GROUPS}
+        onContextSelect={(selection) =>
+          setLastContext(`${selection.trigger}${selection.item.label}`)
+        }
       />
       <p className="showcase-note">
-        轻量输入框：模型与思考深度常驻可见；菜单从底部弹出；支持附件上传/移除、运行中停止与插话。
+        轻量输入框：输入 @ 选择会话/工作区，输入 / 选择技能/MCP；支持键盘上下选择、Enter/Tab 确认、Esc 关闭
+        {lastContext ? `；最近选择：${lastContext}` : ""}。
       </p>
     </div>
   );
