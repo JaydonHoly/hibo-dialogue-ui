@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { AttachmentDraftList } from "@/components/base/attachment-draft-list";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import {
@@ -7,12 +8,10 @@ import {
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  FileIcon,
   PlusIcon,
   RefreshCwIcon,
   SettingsIcon,
   SquareIcon,
-  XIcon,
 } from "lucide-react";
 
 export interface ComposerAttachment {
@@ -21,6 +20,9 @@ export interface ComposerAttachment {
   size?: number;
   uploading?: boolean;
   error?: string | null;
+  preview?: string | null;
+  artifact?: string | null;
+  mediaType?: string;
 }
 
 export interface ComposerModelOption {
@@ -54,6 +56,8 @@ export interface ComposerProps {
   attachments?: ComposerAttachment[];
   onAttachFiles?: (files: File[]) => void;
   onRemoveAttachment?: (id: string) => void;
+  onOpenAttachment?: (artifact: string) => void;
+  loadAttachment?: (artifact: string) => Promise<Blob>;
   accept?: string;
   model?: string | null;
   modelConfigured?: boolean;
@@ -68,13 +72,6 @@ export interface ComposerProps {
   onSwitchThinking?: (thinking: string) => Promise<ComposerActionResult> | ComposerActionResult;
   onOpenSettings?: () => void;
   className?: string;
-}
-
-function formatSize(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export function Composer({
@@ -93,6 +90,8 @@ export function Composer({
   attachments = [],
   onAttachFiles,
   onRemoveAttachment,
+  onOpenAttachment,
+  loadAttachment,
   accept,
   model,
   modelConfigured = true,
@@ -298,40 +297,24 @@ export function Composer({
         )}
       >
         {attachments.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-1 px-1.5 pb-1">
-            {attachments.map((item) => (
-              <span
-                className={cn(
-                  "inline-flex h-5 max-w-full items-center gap-1 rounded-md bg-muted/40 pl-1.5 pr-0.5 text-[10.5px] text-muted-foreground/75",
-                  item.error && "bg-destructive/10 text-destructive",
-                )}
-                key={item.id}
-                title={item.error || item.name}
-              >
-                {item.uploading ? (
-                  <Spinner className="size-3 shrink-0" />
-                ) : (
-                  <FileIcon className="size-3 shrink-0" />
-                )}
-                <span className="max-w-[160px] truncate">{item.name}</span>
-                {item.size !== undefined && item.size > 0 && !item.uploading && !item.error ? (
-                  <span className="text-[10px] text-muted-foreground/70">
-                    {formatSize(item.size)}
-                  </span>
-                ) : null}
-                {onRemoveAttachment ? (
-                  <button
-                    className="grid size-3.5 shrink-0 place-items-center rounded text-muted-foreground/55 transition-colors hover:bg-background/70 hover:text-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    type="button"
-                    aria-label={`移除附件：${item.name}`}
-                    title={`移除附件：${item.name}`}
-                    onClick={() => onRemoveAttachment(item.id)}
-                  >
-                    <XIcon className="size-2.5" />
-                  </button>
-                ) : null}
-              </span>
-            ))}
+          <div className="px-1.5 pb-2">
+            <AttachmentDraftList
+              items={attachments.map((item) => ({
+                id: item.id,
+                uploading: item.uploading,
+                error: item.error,
+                attachment: {
+                  name: item.name,
+                  artifact: item.artifact ?? null,
+                  preview: item.preview ?? null,
+                  media_type: item.mediaType,
+                  size: item.size,
+                },
+              }))}
+              onRemove={(id) => onRemoveAttachment?.(id)}
+              loadAttachment={loadAttachment}
+              onOpenAttachment={onOpenAttachment}
+            />
           </div>
         ) : null}
         <textarea

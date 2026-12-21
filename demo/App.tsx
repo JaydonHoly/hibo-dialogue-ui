@@ -504,6 +504,12 @@ function ComposerShowcase() {
   const [thinking, setThinking] = useState("medium");
   const [running, setRunning] = useState(false);
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([
+    {
+      id: "demo-image",
+      name: "时间轴预览.svg",
+      size: 1654,
+      preview: "/demo-timeline.svg",
+    },
     { id: "demo-doc", name: "方案说明.docx", size: 34816 },
     { id: "demo-sheet", name: "季度数据.xlsx", size: 182620 },
   ]);
@@ -513,6 +519,7 @@ function ComposerShowcase() {
       id: `composer-${Date.now()}-${index}`,
       name: file.name,
       size: file.size,
+      preview: file.type.startsWith("image/") ? URL.createObjectURL(file) : null,
       uploading: true,
     }));
     setAttachments((previous) => [...previous, ...added]);
@@ -553,6 +560,8 @@ function ComposerShowcase() {
         onStop={() => setRunning(false)}
         running={running}
         attachments={attachments}
+        loadAttachment={loadDemoAttachment}
+        onOpenAttachment={() => undefined}
         onAttachFiles={attachFiles}
         onRemoveAttachment={(id) =>
           setAttachments((previous) => previous.filter((item) => item.id !== id))

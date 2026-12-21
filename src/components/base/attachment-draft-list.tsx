@@ -6,17 +6,20 @@ import { cn } from "@/lib/utils";
 import { PlusIcon, XIcon } from "lucide-react";
 import { attachmentView } from "../../core/format.ts";
 import { attachmentVisual } from "./attachment-visual.ts";
+import { ImageLightbox } from "./image-lightbox.tsx";
 
 export interface AttachmentDraftItem {
   id: string;
   attachment: unknown;
   uploading?: boolean;
+  error?: string | null;
 }
 
 export interface AttachmentDraftListProps {
   items: AttachmentDraftItem[];
   onRemove: (id: string) => void;
   onAddFiles?: (files: File[]) => void | Promise<void>;
+  onOpenAttachment?: (artifact: string) => void;
   loadAttachment?: (artifact: string) => Promise<Blob>;
   accept?: string;
   multiple?: boolean;
@@ -27,10 +30,14 @@ function DraftTile({
   item,
   loadAttachment,
   onRemove,
+  onOpenImage,
+  onOpenAttachment,
 }: {
   item: AttachmentDraftItem;
   loadAttachment?: (artifact: string) => Promise<Blob>;
   onRemove: (id: string) => void;
+  onOpenImage: (url: string, name: string) => void;
+  onOpenAttachment?: (artifact: string) => void;
 }) {
   const view = attachmentView(item.attachment);
   const [url, setUrl] = useState<string | null>(null);
@@ -71,18 +78,31 @@ function DraftTile({
 
   const hasSource = isImage && (directSource !== null || (artifact !== null && Boolean(loadAttachment)));
   const showImage = hasSource && !failed;
+  const canOpen = showImage ? url !== null : artifact !== null;
   const visual = attachmentVisual(view);
   const Glyph = visual.Icon;
 
   return (
     <div className="group/attachment relative size-20">
-      <div
+      <button
         className={cn(
-          "flex size-full flex-col items-center justify-center overflow-hidden rounded-lg border",
-          showImage ? "bg-background" : "bg-muted/40",
+          "relative flex size-full flex-col items-center justify-center overflow-hidden rounded-lg border transition-all",
+          showImage ? "bg-background hover:shadow-md" : "bg-muted/40 hover:bg-muted",
+          !canOpen && "cursor-default opacity-60",
+          item.error && "border-destructive/50",
         )}
-        title={view.name}
+        type="button"
+        disabled={!canOpen}
+        title={item.error || view.name}
+        aria-label={showImage ? `查看图片：${view.name}` : `打开附件：${view.name}`}
         aria-busy={item.uploading || undefined}
+        onClick={() => {
+          if (showImage) {
+            if (url) onOpenImage(url, view.name);
+            return;
+          }
+          if (artifact && onOpenAttachment) onOpenAttachment(artifact);
+        }}
       >
         {showImage ? (
           url ? (
@@ -110,11 +130,16 @@ function DraftTile({
           </span>
         )}
         {item.uploading ? (
-          <span className="absolute inset-0 z-[1] grid place-items-center rounded-lg bg-background/70 backdrop-blur-[1px]">
+          <span className="absolute inset-0 z-[1] grid place-items-center bg-background/70 backdrop-blur-[1px]">
             <Spinner className="size-4 text-muted-foreground" />
           </span>
         ) : null}
-      </div>
+        {item.error ? (
+          <span className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] bg-destructive/85 px-1 py-0.5 text-center text-[9px] leading-3 text-white">
+            上传失败
+          </span>
+        ) : null}
+      </button>
       <button
         className="absolute right-1 top-1 z-10 grid size-5 place-items-center rounded-full border border-border bg-background text-muted-foreground opacity-0 shadow-sm transition-all hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover/attachment:opacity-100 group-focus-within/attachment:opacity-100"
         type="button"
@@ -132,12 +157,14 @@ export function AttachmentDraftList({
   items,
   onRemove,
   onAddFiles,
+  onOpenAttachment,
   loadAttachment,
   accept,
   multiple = true,
   className,
 }: AttachmentDraftListProps) {
   const [adding, setAdding] = useState(false);
+  const [lightbox, setLightbox] = useState<{ src: string; name: string } | null>(null);
 
   async function handleFiles(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? []);
@@ -154,36 +181,47 @@ export function AttachmentDraftList({
   }
 
   return (
-    <div className={cn("flex flex-wrap items-start gap-2", className)}>
-      {items.map((item) => (
-        <DraftTile
-          key={item.id}
-          item={item}
-          loadAttachment={loadAttachment}
-          onRemove={onRemove}
-        />
-      ))}
-      {onAddFiles ? (
-        <label
-          className={cn(
-            "relative grid size-20 cursor-pointer place-items-center rounded-lg border border-dashed border-border bg-muted/20 text-muted-foreground transition-colors hover:bg-muted/40",
-            adding && "pointer-events-none opacity-70",
-          )}
-        >
-          <input
-            className="sr-only"
-            type="file"
-            accept={accept}
-            multiple={multiple}
-            disabled={adding}
-            onChange={(event) => void handleFiles(event)}
+    <>
+      <div className={cn("flex flex-wrap items-start gap-2", className)}>
+        {items.map((item) => (
+          <DraftTile
+            key={item.id}
+            item={item}
+            loadAttachment={loadAttachment}
+            onRemove={onRemove}
+            onOpenImage={(src, name) => setLightbox({ src, name })}
+            onOpenAttachment={onOpenAttachment}
           />
-          <span className="flex flex-col items-center gap-1">
-            {adding ? <Spinner className="size-4" /> : <PlusIcon className="size-5" />}
-            <span className="text-[10px]">{adding ? "添加中…" : "添加附件"}</span>
-          </span>
-        </label>
+        ))}
+        {onAddFiles ? (
+          <label
+            className={cn(
+              "relative grid size-20 cursor-pointer place-items-center rounded-lg border border-dashed border-border bg-muted/20 text-muted-foreground transition-colors hover:bg-muted/40",
+              adding && "pointer-events-none opacity-70",
+            )}
+          >
+            <input
+              className="sr-only"
+              type="file"
+              accept={accept}
+              multiple={multiple}
+              disabled={adding}
+              onChange={(event) => void handleFiles(event)}
+            />
+            <span className="flex flex-col items-center gap-1">
+              {adding ? <Spinner className="size-4" /> : <PlusIcon className="size-5" />}
+              <span className="text-[10px]">{adding ? "添加中…" : "添加附件"}</span>
+            </span>
+          </label>
+        ) : null}
+      </div>
+      {lightbox ? (
+        <ImageLightbox
+          src={lightbox.src}
+          name={lightbox.name}
+          onClose={() => setLightbox(null)}
+        />
       ) : null}
-    </div>
+    </>
   );
 }
