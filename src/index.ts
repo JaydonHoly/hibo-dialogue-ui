@@ -6,6 +6,7 @@ export {
 } from "./components/Conversation/AssistantTurn.tsx";
 export { Banners } from "./components/Conversation/Banners.tsx";
 export { ChatHeader } from "./components/Conversation/ChatHeader.tsx";
+export { Composer } from "./components/Composer/Composer.tsx";
 export { Conversation } from "./components/Conversation/Conversation.tsx";
 export { EmptyState } from "./components/Conversation/EmptyState.tsx";
 export { Markdown } from "./components/Conversation/Markdown.tsx";
@@ -66,6 +67,13 @@ export type {
   UserEntry,
 } from "./core/transcript.ts";
 export type { AttachmentKind, AttachmentView } from "./core/format.ts";
+export type {
+  ComposerActionResult,
+  ComposerAttachment,
+  ComposerModelOption,
+  ComposerProps,
+  ComposerThinkingOption,
+} from "./components/Composer/Composer.tsx";
 export type {
   BlockedInfo,
   SessionStatus,

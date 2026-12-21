@@ -7,6 +7,7 @@
 - `Conversation`：对话时间轴容器，负责滚动、历史分页触发与状态横幅。
 - `Transcript` / `AssistantTurn` / `UserMessage` / `Markdown`：消息与工具时间轴渲染。已发送的附件不显示操作按钮：点击图片打开灯箱、点击其他附件触发 `onOpenAttachment`。连续的思考（`model.delta.reasoning`）与工具调用合并为“执行过程”折叠区；工具输出增量（`tool.output.delta`）实时渲染。
 - `AttachmentDraftList`：待发送附件列表，右上角删除按钮只删除已添加的附件；添加附件时显示加载动画。
+- `Composer`：轻量对话输入框，模型与思考深度常驻可见并可切换；支持附件上传/移除、停止/插话、Enter 发送与 Shift+Enter 换行。宿主通过回调提供模型发现、模型/思考切换、附件上传与设置入口。
 - `ToolPanel` / `ShellTool` / `ToolCall` / `ToolStatus`：自有工具展示基础组件。`ShellTool` 展示 shell 等命令行工具（直接显示 `$ 命令`，输出按终端文本呈现并支持流式增量）；`ToolCall` 展示其他工具（中文工具名、参数拆成字段、结果与错误文本化，不展示 JSON）；`ToolPanel` 按工具名自动分流；`ToolStatus` 展示运行状态。
 - `EmptyState` / `Banners` / `ChatHeader`：空状态、阻塞横幅与标题。
 - `createTranscript` / `applyTranscriptEvent`：把事件流投影为时间轴条目；组件只消费投影结果。

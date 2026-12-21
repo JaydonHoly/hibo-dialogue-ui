@@ -6,6 +6,7 @@ import {
   Banners,
   ChatHeader,
   CodeBlock,
+  Composer,
   Conversation,
   EmptyState,
   Markdown,
@@ -24,6 +25,9 @@ import {
   createTranscript,
   type AttachmentDraftItem,
   type BlockedInfo,
+  type ComposerAttachment,
+  type ComposerModelOption,
+  type ComposerThinkingOption,
   type SessionStatus,
   type ToolEntry,
   type TranscriptModel,
@@ -372,6 +376,7 @@ const SECTION_NAV = [
   { id: "transcript", label: "Transcript" },
   { id: "user-message", label: "UserMessage" },
   { id: "attachment-drafts", label: "添加附件" },
+  { id: "composer", label: "Composer" },
   { id: "assistant-turn", label: "AssistantTurn" },
   { id: "tool-panel", label: "ToolPanel" },
   { id: "banners", label: "Banners" },
@@ -471,6 +476,98 @@ function DraftAttachmentsDemo() {
       />
       <p className="showcase-note">
         点击“添加附件”选择文件：新附件先显示加载动画，完成后显示缩略图/图标；右上角 × 删除的是添加的附件。
+      </p>
+    </div>
+  );
+}
+
+const COMPOSER_MODELS: ComposerModelOption[] = [
+  { id: "deepseek-flash" },
+  { id: "deepseek-reasoner" },
+  { id: "claude-sonnet-4" },
+  { id: "gpt-5-mini" },
+];
+
+const COMPOSER_THINKING: ComposerThinkingOption[] = [
+  { value: "off", label: "关闭" },
+  { value: "minimal", label: "极低" },
+  { value: "low", label: "低" },
+  { value: "medium", label: "中" },
+  { value: "high", label: "高" },
+  { value: "xhigh", label: "超高" },
+  { value: "max", label: "最高" },
+];
+
+function ComposerShowcase() {
+  const [value, setValue] = useState("");
+  const [model, setModel] = useState("deepseek-flash");
+  const [thinking, setThinking] = useState("medium");
+  const [running, setRunning] = useState(false);
+  const [attachments, setAttachments] = useState<ComposerAttachment[]>([
+    { id: "demo-doc", name: "方案说明.docx", size: 34816 },
+    { id: "demo-sheet", name: "季度数据.xlsx", size: 182620, uploading: true },
+  ]);
+
+  function attachFiles(files: File[]) {
+    const added: ComposerAttachment[] = files.map((file, index) => ({
+      id: `composer-${Date.now()}-${index}`,
+      name: file.name,
+      size: file.size,
+      uploading: true,
+    }));
+    setAttachments((previous) => [...previous, ...added]);
+    window.setTimeout(() => {
+      setAttachments((previous) =>
+        previous.map((item) =>
+          added.some((entry) => entry.id === item.id)
+            ? { ...item, uploading: false }
+            : item,
+        ),
+      );
+    }, 900);
+  }
+
+  async function switchModel(next: string) {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    setModel(next);
+    return { ok: true };
+  }
+
+  async function switchThinking(next: string) {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    setThinking(next);
+    return { ok: true };
+  }
+
+  return (
+    <div className="showcase-frame">
+      <Composer
+        value={value}
+        onChange={setValue}
+        onSend={() => {
+          setValue("");
+          setAttachments([]);
+          setRunning(true);
+          window.setTimeout(() => setRunning(false), 3000);
+        }}
+        onStop={() => setRunning(false)}
+        running={running}
+        attachments={attachments}
+        onAttachFiles={attachFiles}
+        onRemoveAttachment={(id) =>
+          setAttachments((previous) => previous.filter((item) => item.id !== id))
+        }
+        model={model}
+        modelConfigured
+        onDiscoverModels={async () => ({ ok: true, models: COMPOSER_MODELS })}
+        onSwitchModel={switchModel}
+        thinking={thinking}
+        thinkingOptions={COMPOSER_THINKING}
+        onSwitchThinking={switchThinking}
+        onOpenSettings={() => undefined}
+      />
+      <p className="showcase-note">
+        轻量输入框：模型与思考深度常驻可见；菜单从底部弹出；支持附件上传/移除、运行中停止与插话。
       </p>
     </div>
   );
@@ -852,6 +949,15 @@ export function App() {
           tag="基础组件"
         >
           <DraftAttachmentsDemo />
+        </Section>
+
+        <Section
+          id="composer"
+          title="Composer"
+          description="对话输入框：轻量无重阴影，模型与思考深度常驻可见，支持附件、停止/插话与模型/思考深度切换。"
+          tag="输入区"
+        >
+          <ComposerShowcase />
         </Section>
 
         <Section
