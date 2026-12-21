@@ -185,7 +185,7 @@ adapter.dispose();
 
 ### 9.1 内嵌浏览器查看区
 
-`TimelineProvider` 配置 `fileBrowser` 后，会自动在右侧渲染浏览器样式的 `DeliverableBrowser`（窄屏全屏）：
+`TimelineProvider` 配置 `fileBrowser` 后，打开交付物时切换为左右分屏：左侧时间轴自适应剩余宽度，右侧渲染浏览器样式的 `DeliverableBrowser`；窄屏（`< 1024px`）只显示浏览器：
 
 ```tsx
 <TimelineProvider
@@ -211,6 +211,7 @@ adapter.dispose();
 
 功能：
 
+- 左右分屏：桌面端时间轴与浏览器并排，浏览器占 `min(760px, 48%)`，不再悬浮遮挡；关闭后恢复时间轴全宽
 - 浏览器壳：标签页、后退/前进/刷新、只读地址栏、新窗口打开、关闭、加载进度、错误重试
 - 交付物卡片点击：优先使用 `previewUrl`，否则调用 `resolveUrl(file)`；浏览器禁用或无法解析时回退 `onOpenDeliverable`
 - Markdown 链接点击：

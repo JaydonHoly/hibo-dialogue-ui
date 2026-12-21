@@ -120,7 +120,7 @@ export function DeliverableBrowser({
   return (
     <section
       className={cn(
-        "fixed inset-y-3 right-3 z-40 flex w-[min(680px,48vw)] flex-col overflow-hidden rounded-xl border border-border/70 bg-background text-foreground shadow-2xl shadow-black/15 max-lg:inset-0 max-lg:w-full max-lg:rounded-none max-lg:border-0",
+        "relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-background text-foreground",
         className,
       )}
       role="dialog"

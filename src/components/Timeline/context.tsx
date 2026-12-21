@@ -499,31 +499,48 @@ export function TimelineProvider({
       resolvedFileBrowser,
     ],
   );
+  const browserVisible =
+    browserEnabled && browserOpen && browserTabs.length > 0;
   return (
     <TimelineConfigContext.Provider value={config}>
       <TimelineFileBrowserContext.Provider value={fileBrowserController}>
         <div
           className={cn(
-            "hibo-timeline-theme contents",
+            "hibo-timeline-theme",
+            browserVisible ? "flex h-full min-h-0 w-full" : "contents",
             resolvedTheme === "dark" && "dark",
           )}
           data-timeline-theme={resolvedTheme}
+          data-file-browser-open={browserVisible ? "true" : undefined}
         >
-          {children}
-          {browserEnabled ? (
-            <DeliverableBrowser
-              open={browserOpen && browserTabs.length > 0}
-              tabs={browserTabs}
-              activeTabId={browserActiveId}
-              labels={resolvedLabels}
-              sandbox={resolvedFileBrowser?.sandbox}
-              onTabChange={(id) => {
-                setBrowserActiveId(id);
-              }}
-              onCloseTab={closeBrowserTab}
-              onClose={closeBrowser}
-              onOpenExternal={(tab) => openExternalUrl(tab.url)}
-            />
+          <div
+            className={cn(
+              browserVisible
+                ? "flex h-full min-h-0 min-w-0 flex-1 flex-col max-lg:hidden"
+                : "contents",
+            )}
+          >
+            {children}
+          </div>
+          {browserVisible ? (
+            <div
+              className="flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden border-border/60 bg-background lg:w-[min(760px,48%)] lg:border-l"
+              data-file-browser-pane="true"
+            >
+              <DeliverableBrowser
+                open={browserVisible}
+                tabs={browserTabs}
+                activeTabId={browserActiveId}
+                labels={resolvedLabels}
+                sandbox={resolvedFileBrowser?.sandbox}
+                onTabChange={(id) => {
+                  setBrowserActiveId(id);
+                }}
+                onCloseTab={closeBrowserTab}
+                onClose={closeBrowser}
+                onOpenExternal={(tab) => openExternalUrl(tab.url)}
+              />
+            </div>
           ) : null}
         </div>
       </TimelineFileBrowserContext.Provider>
