@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   Message,
   MessageAction,
@@ -7,11 +7,12 @@ import {
 } from "@/components/base/message";
 import { Shimmer } from "@/components/base/shimmer";
 import { Spinner } from "@/components/ui/spinner";
+import { ToolPanel } from "@/components/tools/ToolPanel";
 import { CheckIcon, CopyIcon } from "lucide-react";
-import { getTurnBlocks, type TurnEntry } from "../../core/transcript.ts";
+import { getTurnBlocks, type TurnBlock, type TurnEntry } from "../../core/transcript.ts";
 import { Markdown } from "./Markdown.tsx";
 import { ThinkingBlock } from "./ThinkingBlock.tsx";
-import { ToolPanel } from "@/components/tools/ToolPanel";
+import { TurnProcess } from "./TurnProcess.tsx";
 
 function formatElapsed(milliseconds: number): string {
   const total = Math.max(0, Math.floor(milliseconds / 1000));
@@ -40,8 +41,38 @@ function TurnRunningStatus({ startedAt }: { startedAt: string | null }) {
   );
 }
 
+type ProcessBlock = Extract<TurnBlock, { kind: "thinking" | "tools" }>;
+type RenderGroup =
+  | { kind: "text"; block: Extract<TurnBlock, { kind: "text" }> }
+  | { kind: "process"; key: string; blocks: ProcessBlock[] };
+
+function groupTurnBlocks(blocks: TurnBlock[]): RenderGroup[] {
+  const groups: RenderGroup[] = [];
+  let process: ProcessBlock[] = [];
+  const flush = () => {
+    if (process.length === 0) return;
+    groups.push({
+      kind: "process",
+      key: `process-${process[0]?.step ?? 0}-${groups.length}`,
+      blocks: process,
+    });
+    process = [];
+  };
+  for (const block of blocks) {
+    if (block.kind === "text") {
+      flush();
+      groups.push({ kind: "text", block });
+    } else {
+      process.push(block);
+    }
+  }
+  flush();
+  return groups;
+}
+
 export function AssistantTurn({ turn }: { turn: TurnEntry }) {
   const blocks = getTurnBlocks(turn);
+  const groups = groupTurnBlocks(blocks);
   const [copied, setCopied] = useState(false);
   const fullText = blocks
     .filter((block) => block.kind === "text")
@@ -52,6 +83,32 @@ export function AssistantTurn({ turn }: { turn: TurnEntry }) {
   );
   const failureDetail = failureParts.length > 0 ? failureParts.join("：") : turn.end?.reason ?? "";
   const failureText = failureDetail ? `失败：${failureDetail}` : "失败";
+
+  function renderProcessGroup(group: Extract<RenderGroup, { kind: "process" }>) {
+    const thinkingCount = group.blocks.filter((block) => block.kind === "thinking").length;
+    const toolCount = group.blocks.reduce(
+      (total, block) => total + (block.kind === "tools" ? block.tools.length : 0),
+      0,
+    );
+    if (thinkingCount + toolCount > 1) {
+      return <TurnProcess key={group.key} blocks={group.blocks} />;
+    }
+    return (
+      <Fragment key={group.key}>
+        {group.blocks.map((block) =>
+          block.kind === "thinking" ? (
+            <ThinkingBlock
+              key={`thinking-${block.step}`}
+              text={block.text}
+              streaming={block.streaming}
+            />
+          ) : (
+            <ToolPanel key={`tools-${block.step}`} tools={block.tools} />
+          ),
+        )}
+      </Fragment>
+    );
+  }
 
   async function copyText() {
     if (!fullText) return;
@@ -67,28 +124,18 @@ export function AssistantTurn({ turn }: { turn: TurnEntry }) {
   return (
     <Message className="gap-2" from="assistant">
       <MessageContent className="w-full max-w-full gap-3">
-        {blocks.map((block) => {
-          if (block.kind === "thinking") {
-            return (
-              <ThinkingBlock
-                key={`thinking-${block.step}`}
-                text={block.text}
-                streaming={block.streaming}
-              />
-            );
-          }
-          if (block.kind === "text") {
-            return (
-              <div
-                className="text-[14px] font-normal leading-[1.65] tracking-[0.003em]"
-                key={`text-${block.step}`}
-              >
-                <Markdown text={block.text} streaming={block.streaming} />
-              </div>
-            );
-          }
-          return <ToolPanel key={`tools-${block.step}`} tools={block.tools} />;
-        })}
+        {groups.map((group) =>
+          group.kind === "text" ? (
+            <div
+              className="text-[14px] font-normal leading-[1.65] tracking-[0.003em]"
+              key={`text-${group.block.step}`}
+            >
+              <Markdown text={group.block.text} streaming={group.block.streaming} />
+            </div>
+          ) : (
+            renderProcessGroup(group)
+          ),
+        )}
         {turn.status === "running" ? <TurnRunningStatus startedAt={turn.startedAt} /> : null}
         {turn.status === "blocked" ? (
           <div className="flex items-center gap-1.5 text-xs text-amber-700">

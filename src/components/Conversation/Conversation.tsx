@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
+import type { AttachmentView } from "../../core/format.ts";
 import type { Transcript as TranscriptModel } from "../../core/transcript.ts";
 import type { BlockedInfo, SessionStatus } from "../../types.ts";
 import { Banners } from "./Banners.tsx";
@@ -20,7 +21,7 @@ export function Conversation({
   onResume,
   onLoadOlder,
   onOpenAttachment,
-  onDownloadAttachment,
+  onRemoveAttachment,
   loadAttachment,
 }: {
   contextKey: string;
@@ -37,7 +38,7 @@ export function Conversation({
   onResume: () => void;
   onLoadOlder: () => void;
   onOpenAttachment: (artifact: string) => void;
-  onDownloadAttachment?: (artifact: string, name: string) => void;
+  onRemoveAttachment?: (messageId: string, index: number, view: AttachmentView) => void;
   loadAttachment: (artifact: string) => Promise<Blob>;
 }) {
   const scrollRef = useRef<HTMLElement | null>(null);
@@ -119,7 +120,7 @@ export function Conversation({
             loading={loading}
             loadingOlder={loadingOlder}
             onOpenAttachment={onOpenAttachment}
-            onDownloadAttachment={onDownloadAttachment}
+            onRemoveAttachment={onRemoveAttachment}
             loadAttachment={loadAttachment}
           />
         </div>

@@ -142,3 +142,32 @@ test("transcript projection keeps reasoning separate from answer text", () => {
   assert.deepEqual(blocks.map((block) => block.kind), ["thinking", "text"]);
   assert.equal(blocks[0].streaming, false);
 });
+
+test("transcript projection appends tool output deltas and keeps final result", () => {
+  const transcript = createTranscript();
+  applyTranscriptEvent(transcript, event("message.accepted", { message_id: "m4", text: "run" }));
+  applyTranscriptEvent(transcript, event("turn.started", { trigger_message_id: "m4" }, { turnId: "t4" }));
+  applyTranscriptEvent(transcript, event("tool.call", { step: 0, call_id: "c4", name: "shell", args: { command: "npm test" } }, { turnId: "t4" }));
+  applyTranscriptEvent(
+    transcript,
+    event("tool.output.delta", { turn_id: "t4", step: 0, call_id: "c4", stream: "stdout", text: "line1\n" }, { turnId: "t4" }),
+  );
+  applyTranscriptEvent(
+    transcript,
+    event("tool.output.delta", { turn_id: "t4", step: 0, call_id: "c4", stream: "stderr", text: "warn\n" }, { turnId: "t4" }),
+  );
+  const turn = transcript.entries[1];
+  assert.equal(turn.tools[0].output, "line1\nwarn\n");
+  assert.equal(turn.tools[0].state, "running");
+
+  applyTranscriptEvent(transcript, event("tool.result", { step: 0, call_id: "c4", ok: true, code: "ok", preview: "done" }, { turnId: "t4" }));
+  assert.equal(turn.tools[0].state, "ok");
+  assert.equal(turn.tools[0].preview, "done");
+  assert.equal(turn.tools[0].output, "line1\nwarn\n");
+
+  applyTranscriptEvent(
+    transcript,
+    event("tool.output.delta", { turn_id: "t4", step: 0, call_id: "c4", stream: "stdout", text: "late\n" }, { turnId: "t4" }),
+  );
+  assert.equal(turn.tools[0].output, "line1\nwarn\n");
+});

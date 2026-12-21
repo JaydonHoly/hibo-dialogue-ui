@@ -1,3 +1,4 @@
+import type { AttachmentView } from "../../core/format.ts";
 import type { Transcript as TranscriptModel } from "../../core/transcript.ts";
 import { AssistantTurn } from "./AssistantTurn.tsx";
 import { EmptyState } from "./EmptyState.tsx";
@@ -32,14 +33,14 @@ export function Transcript({
   loading,
   loadingOlder,
   onOpenAttachment,
-  onDownloadAttachment,
+  onRemoveAttachment,
   loadAttachment,
 }: {
   transcript: TranscriptModel;
   loading: boolean;
   loadingOlder: boolean;
   onOpenAttachment: (artifact: string) => void;
-  onDownloadAttachment?: (artifact: string, name: string) => void;
+  onRemoveAttachment?: (messageId: string, index: number, view: AttachmentView) => void;
   loadAttachment: (artifact: string) => Promise<Blob>;
 }) {
   if (loading) return <TranscriptSkeleton />;
@@ -58,7 +59,7 @@ export function Transcript({
             key={`u-${entry.messageId}`}
             entry={entry}
             onOpenAttachment={onOpenAttachment}
-            onDownloadAttachment={onDownloadAttachment}
+            onRemoveAttachment={onRemoveAttachment}
             loadAttachment={loadAttachment}
           />
         ) : (

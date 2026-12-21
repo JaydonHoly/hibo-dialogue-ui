@@ -7,30 +7,73 @@ import {
 } from "@/components/ui/collapsible";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
-import { ChevronDownIcon, OrbitIcon } from "lucide-react";
+import { ChevronRightIcon, OrbitIcon } from "lucide-react";
 
 export function ThinkingBlock({
   text,
   streaming,
   icon,
+  plain = false,
 }: {
   text: string;
   streaming: boolean;
   icon?: ReactNode;
+  plain?: boolean;
 }) {
-  const [open, setOpen] = useState(streaming);
-  const lastStreaming = useRef(streaming);
+  const [open, setOpen] = useState(false);
+  const contentRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (streaming !== lastStreaming.current) {
-      setOpen(streaming);
-      lastStreaming.current = streaming;
-    }
-  }, [streaming]);
+    if (!streaming || !open) return;
+    const element = contentRef.current;
+    if (element) element.scrollTop = element.scrollHeight;
+  }, [open, streaming, text]);
+
+  if (plain) {
+    return (
+      <Collapsible
+        className="group/thinking not-prose w-full"
+        open={open}
+        onOpenChange={setOpen}
+      >
+        <CollapsibleTrigger className="group/head flex w-full items-center justify-between gap-2 rounded-md px-0.5 py-1 text-left transition-colors hover:bg-muted/40">
+          <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+            {icon ?? (
+              <OrbitIcon
+                className={cn(
+                  "size-3.5 shrink-0 text-muted-foreground",
+                  streaming && "animate-spin [animation-duration:3s]",
+                )}
+              />
+            )}
+            {streaming ? (
+              <Shimmer as="span" className="font-medium" duration={1.8}>
+                思考中…
+              </Shimmer>
+            ) : (
+              <span className="font-medium">思考</span>
+            )}
+          </div>
+          <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground/50 opacity-0 transition-all group-hover/head:opacity-100 group-focus-within/head:opacity-100 group-data-[open]/thinking:rotate-90" />
+        </CollapsibleTrigger>
+        <CollapsibleContent className="data-[closed]:fade-out-0 data-[closed]:slide-out-to-top-2 data-[open]:slide-in-from-top-2 outline-none data-[closed]:animate-out data-[open]:animate-in">
+          <div
+            ref={contentRef}
+            className="max-h-48 overflow-auto whitespace-pre-wrap break-words py-1 pl-[22px] pr-0.5 text-xs leading-relaxed text-muted-foreground"
+          >
+            {text}
+            {streaming ? (
+              <span className="ml-0.5 inline-block h-3 w-1.5 animate-pulse bg-muted-foreground/60 align-middle" />
+            ) : null}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    );
+  }
 
   return (
     <Collapsible
-      className="group not-prose w-full rounded-md border border-border/60 bg-muted/25"
+      className="group/thinking not-prose w-full rounded-md border border-border/60 bg-muted/25"
       open={open}
       onOpenChange={setOpen}
     >
@@ -47,7 +90,7 @@ export function ThinkingBlock({
           {streaming ? (
             <span className="flex items-center gap-2 text-[12px] text-muted-foreground">
               <Spinner className="size-3 text-muted-foreground" />
-              <Shimmer className="font-medium" duration={1.8}>
+              <Shimmer as="span" className="font-medium" duration={1.8}>
                 思考中…
               </Shimmer>
             </span>
@@ -55,11 +98,17 @@ export function ThinkingBlock({
             <span className="text-[12px] font-medium text-muted-foreground">思考过程</span>
           )}
         </div>
-        <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
+        <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[open]/thinking:rotate-90" />
       </CollapsibleTrigger>
-      <CollapsibleContent className="data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-top-2 data-[state=open]:slide-in-from-top-2 outline-none data-[state=closed]:animate-out data-[state=open]:animate-in">
-        <div className="max-h-60 overflow-auto whitespace-pre-wrap break-words border-t border-border/50 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+      <CollapsibleContent className="data-[closed]:fade-out-0 data-[closed]:slide-out-to-top-2 data-[open]:slide-in-from-top-2 outline-none data-[closed]:animate-out data-[open]:animate-in">
+        <div
+          ref={contentRef}
+          className="max-h-60 overflow-auto whitespace-pre-wrap break-words border-t border-border/50 px-3 py-2 text-xs leading-relaxed text-muted-foreground"
+        >
           {text}
+          {streaming ? (
+            <span className="ml-0.5 inline-block h-3 w-1.5 animate-pulse bg-muted-foreground/60 align-middle" />
+          ) : null}
         </div>
       </CollapsibleContent>
     </Collapsible>

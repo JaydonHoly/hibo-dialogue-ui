@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import {
+  AttachmentDraftList,
   AssistantTurn,
   Banners,
   ChatHeader,
@@ -21,6 +22,7 @@ import {
   UserMessage,
   applyTranscriptEvent,
   createTranscript,
+  type AttachmentDraftItem,
   type BlockedInfo,
   type SessionStatus,
   type ToolEntry,
@@ -143,7 +145,7 @@ const DEMO_EVENTS: TurnEvent[] = [
     type: "model.committed",
     ts: liveTs(2_500),
     turn_id: "t2",
-    data: { step: 0, finish: "tool_calls", text: "我先读取文件。", tool_calls: [] },
+    data: { step: 0, finish: "tool_calls", text: "", tool_calls: [] },
   },
   {
     seq: 12,
@@ -154,13 +156,39 @@ const DEMO_EVENTS: TurnEvent[] = [
   },
   {
     seq: 13,
+    type: "tool.output.delta",
+    ts: liveTs(1_700),
+    turn_id: "t2",
+    data: {
+      turn_id: "t2",
+      step: 0,
+      call_id: "c2",
+      stream: "stdout",
+      text: "> hibo-dialogue-ui@0.1.0 test\n",
+    },
+  },
+  {
+    seq: 14,
+    type: "tool.output.delta",
+    ts: liveTs(1_400),
+    turn_id: "t2",
+    data: {
+      turn_id: "t2",
+      step: 0,
+      call_id: "c2",
+      stream: "stdout",
+      text: '> node --test "test/**/*.test.mjs"\n',
+    },
+  },
+  {
+    seq: 15,
     type: "model.delta",
     ts: liveTs(800),
     turn_id: "t2",
     data: { turn_id: "t2", step: 1, attempt: 1, text: "正在整理文件内容" },
   },
   {
-    seq: 14,
+    seq: 16,
     type: "model.delta",
     ts: liveTs(300),
     turn_id: "t2",
@@ -240,6 +268,7 @@ const RUNNING_TOOL: ToolEntry = {
   ok: null,
   code: null,
   preview: null,
+  output: "",
 };
 
 const READ_OK_TOOL: ToolEntry = {
@@ -252,6 +281,7 @@ const READ_OK_TOOL: ToolEntry = {
   code: "ok",
   preview:
     'import "streamdown/styles.css";\nimport "./styles/index.css";\n\nexport {\n  AssistantTurn,\n  Conversation,\n} from "./components/Conversation";',
+  output: "",
 };
 
 const OK_TOOL: ToolEntry = {
@@ -263,6 +293,7 @@ const OK_TOOL: ToolEntry = {
   ok: true,
   code: "ok",
   preview: "3 tests passed",
+  output: "",
 };
 
 const FAIL_TOOL: ToolEntry = {
@@ -274,6 +305,7 @@ const FAIL_TOOL: ToolEntry = {
   ok: false,
   code: "E_NETWORK",
   preview: "连接超时",
+  output: "",
 };
 
 const SHELL_RUNNING_TOOL: ToolEntry = {
@@ -285,6 +317,7 @@ const SHELL_RUNNING_TOOL: ToolEntry = {
   ok: null,
   code: null,
   preview: null,
+  output: "added 128 packages, and audited 129 packages in 3.2s\n",
 };
 
 const SHELL_OK_TOOL: ToolEntry = {
@@ -297,6 +330,7 @@ const SHELL_OK_TOOL: ToolEntry = {
   code: "ok",
   preview:
     '> hibo-dialogue-ui@0.1.0 test\n> node --test "test/**/*.test.mjs"\n\n# tests 3\n# pass 3\n# fail 0',
+  output: "",
 };
 
 const SHELL_FAIL_TOOL: ToolEntry = {
@@ -309,6 +343,7 @@ const SHELL_FAIL_TOOL: ToolEntry = {
   code: "E_EXIT_1",
   preview:
     "src/core/transcript.ts(12,5): error TS2322: Type 'string' is not assignable to type 'number'.",
+  output: "",
 };
 
 const BLOCKED_INFO: BlockedInfo = {
@@ -336,6 +371,7 @@ const SECTION_NAV = [
   { id: "conversation", label: "Conversation" },
   { id: "transcript", label: "Transcript" },
   { id: "user-message", label: "UserMessage" },
+  { id: "attachment-drafts", label: "添加附件" },
   { id: "assistant-turn", label: "AssistantTurn" },
   { id: "tool-panel", label: "ToolPanel" },
   { id: "banners", label: "Banners" },
@@ -373,14 +409,101 @@ function Section({
   );
 }
 
+const INITIAL_DRAFTS: AttachmentDraftItem[] = [
+  {
+    id: "draft-img",
+    attachment: { name: "截图.png", artifact: "demo/draft-shot.png" },
+    uploading: true,
+  },
+  { id: "draft-docx", attachment: { name: "方案.docx", artifact: "demo/draft-plan.docx" } },
+  { id: "draft-mp4", attachment: { name: "演示.mp4", artifact: "demo/draft-demo.mp4" } },
+  { id: "draft-zip", attachment: { name: "资料.zip", artifact: "demo/draft-archive.zip" } },
+];
+
+function DraftAttachmentsDemo() {
+  const [items, setItems] = useState<AttachmentDraftItem[]>(INITIAL_DRAFTS);
+
+  function remove(id: string) {
+    setItems((previous) => {
+      const target = previous.find((item) => item.id === id);
+      const attachment = target?.attachment as { preview?: unknown } | undefined;
+      if (
+        attachment &&
+        typeof attachment.preview === "string" &&
+        attachment.preview.startsWith("blob:")
+      ) {
+        URL.revokeObjectURL(attachment.preview);
+      }
+      return previous.filter((item) => item.id !== id);
+    });
+  }
+
+  async function addFiles(files: File[]) {
+    let counter = 0;
+    const added: AttachmentDraftItem[] = files.map((file) => {
+      counter += 1;
+      const id = `draft-${Date.now()}-${counter}`;
+      const preview = file.type.startsWith("image/")
+        ? URL.createObjectURL(file)
+        : null;
+      return {
+        id,
+        attachment: preview ? { name: file.name, preview } : { name: file.name },
+        uploading: true,
+      };
+    });
+    setItems((previous) => [...previous, ...added]);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    setItems((previous) =>
+      previous.map((item) =>
+        added.some((entry) => entry.id === item.id) ? { ...item, uploading: false } : item,
+      ),
+    );
+  }
+
+  return (
+    <div className="showcase-frame">
+      <AttachmentDraftList
+        items={items}
+        loadAttachment={loadDemoAttachment}
+        onAddFiles={addFiles}
+        onRemove={remove}
+      />
+      <p className="showcase-note">
+        点击“添加附件”选择文件：新附件先显示加载动画，完成后显示缩略图/图标；右上角 × 删除的是添加的附件。
+      </p>
+    </div>
+  );
+}
+
 export function App() {
-  const transcript = useMemo(buildTranscript, []);
+  const [transcript, setTranscript] = useState<TranscriptModel>(() => buildTranscript());
+  const [transcriptVersion, setTranscriptVersion] = useState(1);
   const emptyTranscript = useMemo(() => createTranscript(), []);
   const [status, setStatus] = useState<SessionStatus>("running");
   const [dark, setDark] = useState(false);
   const [notice, setNotice] = useState("");
   const [bannerNote, setBannerNote] = useState("—");
   const [copied, setCopied] = useState(false);
+  const [showcaseAttachments, setShowcaseAttachments] = useState<unknown[]>(
+    USER_ATTACHMENTS.attachments,
+  );
+
+  function removeAttachment(messageId: string, index: number) {
+    setTranscript((previous) => ({
+      entries: previous.entries.map((entry) =>
+        entry.kind === "user" && entry.messageId === messageId
+          ? {
+              ...entry,
+              attachments: entry.attachments.filter(
+                (_, itemIndex) => itemIndex !== index,
+              ),
+            }
+          : entry,
+      ),
+    }));
+    setTranscriptVersion((value) => value + 1);
+  }
 
   const blockedInfo: BlockedInfo | null = status === "blocked" ? BLOCKED_INFO : null;
 
@@ -401,6 +524,7 @@ export function App() {
           ok: true,
           code: "ok",
           preview: "3 tests passed",
+          output: "",
         },
       ],
       texts: { "0": "先跑一下测试。" },
@@ -503,6 +627,7 @@ export function App() {
           ok: true,
           code: "ok",
           preview: "0 个文件，0 字节",
+          output: "",
         },
         {
           callId: "done-c2",
@@ -513,15 +638,15 @@ export function App() {
           ok: false,
           code: "E_NETWORK",
           preview: "连接超时",
+          output: "",
         },
       ],
       texts: {
-        "1": "目录已经检查完了。",
-        "2": "当前工作目录是空的。\n\n```ts\nconst answer = 42;\n```\n\n| 项目 | 结果 |\n| --- | --- |\n| 文件数 | 0 |\n| 大小 | 0 B |",
+        "1": "目录已经检查完了。\n\n当前工作目录是空的。\n\n```ts\nconst answer = 42;\n```\n\n| 项目 | 结果 |\n| --- | --- |\n| 文件数 | 0 |\n| 大小 | 0 B |",
       },
       reasonings: {
-        "1": "目录检查已经完成，先给出简要结论。",
-        "2": "再用表格和代码块把结果整理得更清楚。",
+        "0": "先查看当前目录里有哪些文件。",
+        "1": "目录为空，用代码块和表格把结果整理清楚。",
       },
       streaming: null,
       streamingReasoning: null,
@@ -610,11 +735,12 @@ export function App() {
               onCancel={() => setStatus("idle")}
               onLoadOlder={() => undefined}
               onOpenAttachment={(artifact) => setNotice(`onOpenAttachment(${artifact})`)}
+              onRemoveAttachment={removeAttachment}
               onResume={() => setStatus("running")}
               status={status}
               title="对话时间轴 Demo"
               transcript={transcript}
-              transcriptVersion={1}
+              transcriptVersion={transcriptVersion}
             />
           </div>
         </Section>
@@ -677,7 +803,7 @@ export function App() {
         <Section
           id="user-message"
           title="UserMessage"
-          description="普通消息、超过三行的自动折叠、以及统一的附件卡片。图片附件直接显示缩略图并支持灯箱（优先使用 preview/url，否则通过 loadAttachment 加载）；文件附件按扩展名显示图标与扩展名标签。鼠标悬停附件会显示“用默认工具打开”（按文件类型展示对应应用图标）和下载按钮。"
+          description="普通消息、超过三行的自动折叠、以及统一的附件卡片。图片附件直接显示缩略图并支持灯箱（优先使用 preview/url，否则通过 loadAttachment 加载）；文件附件按扩展名显示图标与扩展名标签。已发送的附件不显示查看/下载按钮：点击图片打开灯箱、点击其他附件触发 onOpenAttachment；鼠标悬停附件右上角显示删除按钮（由 onRemoveAttachment 回调移除）。"
           tag="用户消息"
         >
           <div className="showcase-stack">
@@ -706,18 +832,32 @@ export function App() {
                 <code>附件 · image / gif / mp4 / word / excel / ppt / pdf / py / ts / zip / file</code>
               </div>
               <UserMessage
-                entry={USER_ATTACHMENTS}
+                entry={{ ...USER_ATTACHMENTS, attachments: showcaseAttachments }}
                 loadAttachment={loadDemoAttachment}
                 onOpenAttachment={(artifact) => setNotice(`onOpenAttachment(${artifact})`)}
+                onRemoveAttachment={(_messageId, index) =>
+                  setShowcaseAttachments((previous) =>
+                    previous.filter((_, itemIndex) => itemIndex !== index),
+                  )
+                }
               />
             </div>
           </div>
         </Section>
 
         <Section
+          id="attachment-drafts"
+          title="AttachmentDraftList"
+          description="待发送的附件列表：右上角删除按钮只删除已添加的附件；添加附件时显示加载动画（新附件遮罩 Spinner + 添加按钮“添加中…”）。"
+          tag="基础组件"
+        >
+          <DraftAttachmentsDemo />
+        </Section>
+
+        <Section
           id="assistant-turn"
           title="AssistantTurn"
-          description="覆盖思考中（流式 reasoning）、思考过程、running 计时与流式文本、blocked、canceled、failed、completed（含工具调用、Markdown 与复制按钮）等状态。"
+          description="覆盖思考中（流式 reasoning）、running 计时与流式文本、blocked、canceled、failed、completed 等状态；连续的思考与工具调用会合并为一个“执行过程”折叠区。"
           tag="助手回合"
         >
           <div className="showcase-stack">

@@ -24,10 +24,17 @@ export {
   MessageContent,
   MessageResponse,
 } from "./components/base/message.tsx";
+export {
+  AttachmentDraftList,
+} from "./components/base/attachment-draft-list.tsx";
 export { CodeBlock } from "./components/base/code-block.tsx";
 export { HtmlPreview } from "./components/base/html-preview.tsx";
 export { ImageLightbox } from "./components/base/image-lightbox.tsx";
 export { Shimmer } from "./components/base/shimmer.tsx";
+export type {
+  AttachmentDraftItem,
+  AttachmentDraftListProps,
+} from "./components/base/attachment-draft-list.tsx";
 export type { HtmlPreviewProps } from "./components/base/html-preview.tsx";
 
 export {

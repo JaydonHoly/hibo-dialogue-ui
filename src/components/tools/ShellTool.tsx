@@ -4,7 +4,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
-import { ChevronDownIcon, SquareTerminalIcon } from "lucide-react";
+import { ChevronRightIcon, SquareTerminalIcon } from "lucide-react";
 import { shellCommandOf } from "../../core/format.ts";
 import type { ToolEntry } from "../../core/transcript.ts";
 import { ToolStatus } from "./ToolStatus.tsx";
@@ -36,10 +36,12 @@ function shellCommandText(tool: ToolEntry): string {
 export function ShellTool({
   tool,
   defaultOpen = false,
+  plain = false,
   className,
 }: {
   tool: ToolEntry;
   defaultOpen?: boolean;
+  plain?: boolean;
   className?: string;
 }) {
   const command = shellCommandText(tool);
@@ -47,31 +49,59 @@ export function ShellTool({
   return (
     <Collapsible
       className={cn(
-        "group not-prose w-full rounded-md border border-border/80 bg-background",
+        "group/tool not-prose w-full",
+        !plain && "rounded-md border border-border/80 bg-background",
         className,
       )}
       defaultOpen={defaultOpen}
     >
-      <CollapsibleTrigger className="flex w-full items-center justify-between gap-3 px-3 py-2">
-        <div className="flex min-w-0 items-center gap-2">
+      <CollapsibleTrigger
+        className={cn(
+          "group/head flex w-full items-center justify-between text-left",
+          plain
+            ? "gap-2 rounded-md px-0.5 py-1 transition-colors hover:bg-muted/40"
+            : "gap-3 px-3 py-2",
+        )}
+      >
+        <div className={cn("flex min-w-0 items-center", plain ? "gap-1.5" : "gap-2")}>
           <SquareTerminalIcon className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="truncate text-[13px] font-light tracking-tight">
             {tool.name || "shell"}
           </span>
           <ToolStatus state={tool.state} />
         </div>
-        <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
+        <ChevronRightIcon
+          className={cn(
+            "size-3.5 shrink-0 transition-all group-data-[open]/tool:rotate-90",
+            plain
+              ? "text-muted-foreground/50 opacity-0 group-hover/head:opacity-100 group-focus-within/head:opacity-100"
+              : "text-muted-foreground",
+          )}
+        />
       </CollapsibleTrigger>
-      <CollapsibleContent className="data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-top-2 data-[state=open]:slide-in-from-top-2 outline-none data-[state=closed]:animate-out data-[state=open]:animate-in">
-        <div className="space-y-1.5 px-3 pb-3 font-mono text-xs leading-relaxed">
+      <CollapsibleContent className="data-[closed]:fade-out-0 data-[closed]:slide-out-to-top-2 data-[open]:slide-in-from-top-2 outline-none data-[closed]:animate-out data-[open]:animate-in">
+        <div
+          className={cn(
+            "space-y-1.5 font-mono text-xs leading-relaxed",
+            plain ? "py-1 pl-[22px] pr-0.5" : "px-3 pb-3",
+          )}
+        >
           <div className="whitespace-pre-wrap break-words">
             <span className="mr-2 select-none text-muted-foreground">$</span>
             <span className="text-foreground">{command}</span>
-            {tool.state === "running" ? (
+            {tool.state === "running" && !tool.output ? (
               <span className="ml-0.5 inline-block h-3 w-1.5 animate-pulse bg-foreground/60 align-middle" />
             ) : null}
           </div>
-          {tool.state === "ok" ? (
+          {tool.output ? (
+            <pre className="max-h-64 animate-in fade-in-0 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/50 px-2.5 py-2 font-mono text-xs leading-relaxed text-muted-foreground duration-200">
+              {tool.output}
+              {tool.state === "running" ? (
+                <span className="ml-0.5 inline-block h-3 w-1.5 animate-pulse bg-foreground/60 align-middle" />
+              ) : null}
+            </pre>
+          ) : null}
+          {tool.state === "ok" && !tool.output ? (
             tool.preview ? (
               <pre className="animate-in fade-in-0 whitespace-pre-wrap break-words rounded-md bg-muted/50 px-2.5 py-2 font-mono text-xs leading-relaxed text-muted-foreground duration-200">
                 {tool.preview}

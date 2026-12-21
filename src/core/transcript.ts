@@ -10,6 +10,7 @@ export interface ToolEntry {
   ok: boolean | null;
   code: string | null;
   preview: string | null;
+  output: string;
 }
 
 export interface TurnEnd {
@@ -134,12 +135,39 @@ function applyToolCall(turn: TurnEntry, data: Record<string, unknown>): void {
       ok: null,
       code: null,
       preview: null,
+      output: "",
     });
   } else {
     if (typeof data.name === "string") existing.name = data.name;
     if (data.args !== undefined) existing.args = data.args;
     if (typeof data.step === "number") existing.step = data.step;
   }
+}
+
+function applyToolOutput(
+  turn: TurnEntry,
+  data: Record<string, unknown>,
+  text: string,
+): void {
+  const callId = typeof data.call_id === "string" ? data.call_id : null;
+  if (!callId) return;
+  let tool = turn.tools.find((item) => item.callId === callId);
+  if (!tool) {
+    tool = {
+      callId,
+      name: typeof data.name === "string" ? data.name : "tool",
+      args: null,
+      step: typeof data.step === "number" ? data.step : null,
+      state: "running",
+      ok: null,
+      code: null,
+      preview: null,
+      output: "",
+    };
+    turn.tools.push(tool);
+  }
+  if (tool.state !== "running") return;
+  tool.output += text;
 }
 
 function applyToolResult(turn: TurnEntry, data: Record<string, unknown>): void {
@@ -156,6 +184,7 @@ function applyToolResult(turn: TurnEntry, data: Record<string, unknown>): void {
       ok: null,
       code: null,
       preview: null,
+      output: "",
     };
     turn.tools.push(tool);
   }
@@ -241,6 +270,16 @@ export function applyTranscriptEvent(transcript: Transcript, event: TurnEvent): 
       const turn = ensureTurn(transcript, turnId, event.ts ?? null);
       markTurnActive(turn);
       applyToolCall(turn, data);
+      return;
+    }
+    case "tool.output.delta": {
+      const turnId = turnIdOf(event);
+      if (!turnId) return;
+      const text = typeof data.text === "string" ? data.text : "";
+      if (!text) return;
+      const turn = ensureTurn(transcript, turnId, event.ts ?? null);
+      markTurnActive(turn);
+      applyToolOutput(turn, data, text);
       return;
     }
     case "tool.result": {
