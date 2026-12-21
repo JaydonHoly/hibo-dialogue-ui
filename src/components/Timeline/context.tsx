@@ -507,7 +507,7 @@ export function TimelineProvider({
         <div
           className={cn(
             "hibo-timeline-theme",
-            browserVisible ? "flex h-full min-h-0 w-full" : "contents",
+            browserVisible ? "hibo-timeline-split-root" : "contents",
             resolvedTheme === "dark" && "dark",
           )}
           data-timeline-theme={resolvedTheme}
@@ -515,16 +515,14 @@ export function TimelineProvider({
         >
           <div
             className={cn(
-              browserVisible
-                ? "flex h-full min-h-0 min-w-0 flex-1 flex-col max-lg:hidden"
-                : "contents",
+              browserVisible ? "hibo-timeline-split-content" : "contents",
             )}
           >
             {children}
           </div>
           {browserVisible ? (
             <div
-              className="flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden border-border/60 bg-background lg:w-[min(760px,48%)] lg:border-l"
+              className="hibo-file-browser-pane"
               data-file-browser-pane="true"
             >
               <DeliverableBrowser
