@@ -505,7 +505,7 @@ function ComposerShowcase() {
   const [running, setRunning] = useState(false);
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([
     { id: "demo-doc", name: "方案说明.docx", size: 34816 },
-    { id: "demo-sheet", name: "季度数据.xlsx", size: 182620, uploading: true },
+    { id: "demo-sheet", name: "季度数据.xlsx", size: 182620 },
   ]);
 
   function attachFiles(files: File[]) {
