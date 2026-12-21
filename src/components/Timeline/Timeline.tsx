@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CheckIcon, ChevronRightIcon, CopyIcon } from "lucide-react";
+import {
+  AlertTriangleIcon,
+  CheckIcon,
+  ChevronRightIcon,
+  CopyIcon,
+} from "lucide-react";
 import {
   Message,
   MessageAction,
@@ -32,8 +37,11 @@ import type {
 import { DeliverablesBlock } from "./DeliverablesBlock";
 import { ActivityTicker } from "./ActivityTicker.tsx";
 import {
+  formatToolActivity,
   getActivityStatusLabel,
   getLatestTimelineActivity,
+  toolActivityCategory,
+  type TimelineLatestActivity,
 } from "./activity.ts";
 import {
   TimelineConfigContext,
@@ -120,6 +128,107 @@ function TimelineRunningStatus({
   );
 }
 
+function toolDetailsText(tool: TimelineTool): string {
+  const parts: string[] = [];
+  if (tool.output) {
+    parts.push(tool.output);
+  } else {
+    if (tool.preview) parts.push(tool.preview);
+    if (tool.args !== undefined) {
+      try {
+        const argsText = JSON.stringify(tool.args, null, 2);
+        parts.push(argsText.length > 4000 ? `${argsText.slice(0, 4000)}…` : argsText);
+      } catch {
+        parts.push(String(tool.args));
+      }
+    }
+  }
+  if (tool.code) parts.push(`code: ${tool.code}`);
+  const joined = parts.filter(Boolean).join("\n\n");
+  return joined.length > 4000 ? `${joined.slice(0, 4000)}…` : joined;
+}
+
+function HistoryToolRow({
+  tool,
+  context,
+}: {
+  tool: TimelineTool;
+  context: TimelineRenderContext;
+}) {
+  const { config, labels } = context;
+  const [open, setOpen] = useState(false);
+  const formatter = config.toolActivityFormatter ?? formatToolActivity;
+  const detail = formatter(tool).replace(/\s+/g, " ").trim() || tool.name;
+  const activity: TimelineLatestActivity = {
+    kind: "tool",
+    text: detail,
+    fullText: detail,
+    streaming: tool.status === "running",
+    status: tool.status,
+    toolName: tool.name,
+    category: toolActivityCategory(tool.name),
+  };
+  const statusLabel = getActivityStatusLabel(activity, labels);
+  const details = useMemo(() => toolDetailsText(tool), [tool]);
+  const hasDetails = Boolean(details);
+  const running = tool.status === "running";
+  const failed = tool.status === "error";
+  return (
+    <div
+      className={cn(
+        "overflow-hidden rounded-md border border-border/40 bg-background/70",
+        config.classNames.tool,
+      )}
+    >
+      <button
+        className="flex w-full items-center gap-2 px-2 py-1.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        type="button"
+        aria-expanded={hasDetails ? open : undefined}
+        onClick={() => {
+          if (hasDetails) setOpen((value) => !value);
+        }}
+      >
+        {running ? (
+          <Spinner className="size-3 shrink-0 text-muted-foreground/70" />
+        ) : failed ? (
+          <AlertTriangleIcon className="size-3 shrink-0 text-destructive/80" />
+        ) : (
+          <CheckIcon className="size-3 shrink-0 text-emerald-600/75" />
+        )}
+        <span
+          className={cn(
+            "shrink-0 whitespace-nowrap text-[11px] leading-5",
+            failed ? "text-destructive/90" : "text-muted-foreground/70",
+          )}
+        >
+          {statusLabel}
+        </span>
+        <span className="shrink-0 text-[11px] leading-5 text-muted-foreground/35">
+          {labels.activitySeparator}
+        </span>
+        <span className="min-w-0 flex-1 truncate font-mono text-[11.5px] leading-5 text-foreground/75">
+          {detail}
+        </span>
+        {hasDetails ? (
+          <ChevronRightIcon
+            className={cn(
+              "size-3.5 shrink-0 text-muted-foreground/40 transition-transform",
+              open && "rotate-90",
+            )}
+          />
+        ) : null}
+      </button>
+      {hasDetails && open ? (
+        <div className="border-t border-border/40 bg-muted/15 px-2.5 py-2">
+          <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-muted-foreground">
+            {details}
+          </pre>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function ActivityHistoryBlock({
   block,
   context,
@@ -129,23 +238,25 @@ function ActivityHistoryBlock({
   context: TimelineRenderContext;
   onLinkClick?: MarkdownProps["onLinkClick"];
 }) {
-  const { config } = context;
+  const { config, labels } = context;
   if (block.kind === "thinking") {
     if (config.components.Thinking) {
       const CustomThinking = config.components.Thinking;
       return <CustomThinking block={block} context={context} />;
     }
     return (
-      <div
-        className={cn(
-          "whitespace-pre-wrap break-words rounded-md border border-border/40 bg-muted/20 px-2.5 py-2 text-xs leading-relaxed text-muted-foreground",
-          config.classNames.thinking,
-        )}
-      >
-        {block.text}
-        {block.streaming ? (
-          <span className="ml-0.5 inline-block h-3 w-1.5 animate-pulse bg-muted-foreground/60 align-middle" />
-        ) : null}
+      <div className={cn("space-y-1", config.classNames.thinking)}>
+        <div className="text-[11px] font-medium leading-4 text-muted-foreground/65">
+          {block.streaming
+            ? labels.historyThinkingRunning
+            : labels.historyThinking}
+        </div>
+        <div className="whitespace-pre-wrap break-words rounded-md border border-border/40 bg-muted/20 px-2.5 py-2 text-xs leading-relaxed text-muted-foreground">
+          {block.text}
+          {block.streaming ? (
+            <span className="ml-0.5 inline-block h-3 w-1.5 animate-pulse bg-muted-foreground/60 align-middle" />
+          ) : null}
+        </div>
       </div>
     );
   }
@@ -155,12 +266,22 @@ function ActivityHistoryBlock({
       return <CustomTools block={block} context={context} />;
     }
     return (
-      <div className="space-y-1">
-        {block.tools.map((tool) => (
-          <div key={tool.id} className={cn(config.classNames.tool)}>
-            <ToolView tool={tool} context={context} plain />
-          </div>
-        ))}
+      <div className="space-y-1.5">
+        {block.tools.map((tool) => {
+          const hasCustom =
+            Boolean(config.toolRenderers[tool.name]) ||
+            Boolean(config.renderTool) ||
+            Boolean(config.components.Tool);
+          return (
+            <div key={tool.id} className={cn(config.classNames.tool)}>
+              {hasCustom ? (
+                <ToolView tool={tool} context={context} plain />
+              ) : (
+                <HistoryToolRow tool={tool} context={context} />
+              )}
+            </div>
+          );
+        })}
       </div>
     );
   }
@@ -170,17 +291,17 @@ function ActivityHistoryBlock({
       return <CustomText block={block} context={context} />;
     }
     return (
-      <div
-        className={cn(
-          "text-[13px] leading-relaxed text-muted-foreground",
-          config.classNames.text,
-        )}
-      >
-        <Markdown
-          text={block.text}
-          streaming={Boolean(block.streaming)}
-          onLinkClick={onLinkClick}
-        />
+      <div className={cn("space-y-1", config.classNames.text)}>
+        <div className="text-[11px] font-medium leading-4 text-muted-foreground/65">
+          {labels.historyModelOutput}
+        </div>
+        <div className="text-[13px] leading-relaxed text-foreground/80">
+          <Markdown
+            text={block.text}
+            streaming={Boolean(block.streaming)}
+            onLinkClick={onLinkClick}
+          />
+        </div>
       </div>
     );
   }

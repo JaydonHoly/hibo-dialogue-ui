@@ -103,6 +103,9 @@ export interface TimelineLabels {
   activityGenerating: string;
   activityGenerated: string;
   activityFailed: string;
+  historyThinking: string;
+  historyThinkingRunning: string;
+  historyModelOutput: string;
 }
 
 const zhCN: TimelineLabels = {
@@ -215,6 +218,9 @@ const zhCN: TimelineLabels = {
   activityGenerating: "正在生成内容",
   activityGenerated: "内容生成完成",
   activityFailed: "执行失败",
+  historyThinking: "已思考",
+  historyThinkingRunning: "正在思考",
+  historyModelOutput: "模型输出",
 };
 
 const en: TimelineLabels = {
@@ -329,6 +335,9 @@ const en: TimelineLabels = {
   activityGenerating: "Generating content",
   activityGenerated: "Content generated",
   activityFailed: "Failed",
+  historyThinking: "Thought",
+  historyThinkingRunning: "Thinking",
+  historyModelOutput: "Model output",
 };
 
 export function resolveTimelineLabels(

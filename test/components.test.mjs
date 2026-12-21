@@ -727,6 +727,57 @@ test("activity status prefixes describe thinking, reading and skill stages", asy
   await view.unmount();
 });
 
+test("expanded process history labels thought, model output and tool items", async () => {
+  const view = mount(null);
+  const model = sdk.createTimelineModel([
+    {
+      kind: "assistant",
+      id: "a-history",
+      status: "completed",
+      blocks: [
+        { kind: "thinking", id: "th", text: "思考正文" },
+        { kind: "text", id: "mid", text: "中间模型输出" },
+        {
+          kind: "tools",
+          id: "tools",
+          tools: [
+            {
+              id: "t1",
+              name: "read_file",
+              status: "ok",
+              args: { path: "src/App.tsx" },
+              output: "read output",
+            },
+          ],
+        },
+        { kind: "text", id: "final", text: "最终回答" },
+      ],
+    },
+  ]);
+  await view.render(
+    React.createElement(
+      sdk.TimelineProvider,
+      { locale: "en", labels: { processTitle: "Steps" } },
+      React.createElement(sdk.Timeline, { model }),
+    ),
+  );
+  await click(view.container.querySelector('button[aria-label="Steps"]'));
+  const text = view.container.textContent ?? "";
+  assert.match(text, /Thought/);
+  assert.match(text, /思考正文/);
+  assert.match(text, /Model output/);
+  assert.match(text, /中间模型输出/);
+  assert.match(text, /File read/);
+  assert.match(text, /src\/App\.tsx/);
+  assert.match(text, /最终回答/);
+  const toolRow = Array.from(
+    view.container.querySelectorAll('[data-slot="collapsible-content"] button'),
+  ).find((button) => button.textContent?.includes("File read"));
+  await click(toolRow);
+  assert.match(view.container.textContent ?? "", /read output/);
+  await view.unmount();
+});
+
 test("legacy components use localized labels", async () => {
   const view = mount(null);
   await view.render(
