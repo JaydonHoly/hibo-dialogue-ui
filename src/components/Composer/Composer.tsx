@@ -314,6 +314,7 @@ export function Composer({
               onRemove={(id) => onRemoveAttachment?.(id)}
               loadAttachment={loadAttachment}
               onOpenAttachment={onOpenAttachment}
+              compact
             />
           </div>
         ) : null}
