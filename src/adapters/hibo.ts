@@ -14,6 +14,7 @@ import {
   type TimelineStore,
   type TimelineStoreOptions,
 } from "../core/timeline-store.ts";
+import { createHiboDeliverableTracker } from "./hibo-deliverables.ts";
 
 export interface HiboAdapterOptions {
   store?: TimelineStore;
@@ -34,6 +35,7 @@ export interface HiboAdapter {
 
 export function createHiboAdapter(options: HiboAdapterOptions = {}): HiboAdapter {
   const transcript: Transcript = createTranscript();
+  const deliverables = createHiboDeliverableTracker();
   const ownsStore = !options.store;
   const store =
     options.store ??
@@ -58,11 +60,18 @@ export function createHiboAdapter(options: HiboAdapterOptions = {}): HiboAdapter
     scheduled = false;
   }
 
+  function buildModel(): TimelineModel {
+    return deliverables.attach(hiboTranscriptToTimeline(transcript));
+  }
+
   function applyQueue() {
     if (queue.length === 0) return;
     const events = queue.splice(0, queue.length);
-    for (const event of events) applyTranscriptEvent(transcript, event);
-    store.setEntries(hiboTranscriptToTimeline(transcript).entries);
+    for (const event of events) {
+      applyTranscriptEvent(transcript, event);
+      deliverables.push(event);
+    }
+    store.setEntries(buildModel().entries);
     options.onFlush?.();
   }
 
@@ -109,18 +118,19 @@ export function createHiboAdapter(options: HiboAdapterOptions = {}): HiboAdapter
       cancelScheduled();
       queue.length = 0;
       transcript.entries = [];
+      deliverables.clear();
       store.setEntries([]);
       store.flush();
       options.onFlush?.();
     },
     clearStreaming() {
       clearStreamingState(transcript);
-      store.setEntries(hiboTranscriptToTimeline(transcript).entries);
+      store.setEntries(buildModel().entries);
       store.flush();
     },
     snapshot() {
       applyQueue();
-      return hiboTranscriptToTimeline(transcript);
+      return buildModel();
     },
     dispose() {
       disposed = true;

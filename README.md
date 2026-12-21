@@ -9,7 +9,7 @@
 - **Headless 状态**：`createTimelineStore` 提供订阅、版本、细粒度 entry 更新与按帧合批；`useTimelineStore / useTimelineModel / useTimelineEntry` hooks
 - **可扩展渲染**：`TimelineProvider` 支持自定义工具渲染器、block/entry 渲染器、组件覆盖、槽位、classNames、标签与中英文 locale
 - **通用容器**：`Timeline`（列表）与 `TimelineChat`（头部 + 滚动 + 空态/加载 + Banner + Composer 组合）
-- **交付物 Block**：`DeliverablesBlock`，支持新增/修改标记、缩略图、打开回调
+- **交付物 Block**：`DeliverablesBlock`，支持新增/修改标记、缩略图、打开回调；`createHiboAdapter` 自动从 `write_file / edit_file / delete_file` 等工具事件提取交付物
 - **内嵌浏览器查看区**：`DeliverableBrowser` 提供标签页、导航栏、只读地址栏、刷新/新窗口/关闭与 iframe 渲染；交付物卡片与 Markdown 交付物链接（`preview://` / 相对路径）都可点击打开，支持多标签、外链默认新窗口、sandbox 隔离
 - **Composer**：模型与思考深度配置、缩略图附件（查看/删除/上传状态）、10 行自动高度、发送/停止/插话、`@` 上下文与 `/` 工具选择、异步搜索 source、结构化 mentions 与 `onSendPayload`
 - **国际化**：`locale` 支持 `zh-CN` / `en`，`labels` 可覆盖全部文案，旧版组件已统一接入 labels

@@ -174,6 +174,15 @@ adapter.dispose();
 
 通过 `onOpenDeliverable(item)` 回调处理打开/定位；支持 `components.Deliverables` 或 `renderBlock` 完全替换展示。
 
+`createHiboAdapter` 会自动识别文件工具事件：
+
+- `write_file / create_file` → 新增交付物
+- `edit_file / update_file / apply_patch` → 修改交付物
+- `delete_file / remove_file` → 移除交付物
+- shell 命令中明显的删除操作（如 `del temp.js`）会清理对应临时文件
+- 根据工具结果中的 `bytes/path` 补全大小与路径，并推断常见 MIME 类型
+- 每个 turn 的交付物自动汇总为一个 `deliverables` block，追加到助手回复末尾
+
 ### 9.1 内嵌浏览器查看区
 
 `TimelineProvider` 配置 `fileBrowser` 后，会自动在右侧渲染浏览器样式的 `DeliverableBrowser`（窄屏全屏）：

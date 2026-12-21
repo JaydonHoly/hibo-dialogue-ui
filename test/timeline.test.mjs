@@ -124,6 +124,106 @@ test("timeline store batches notifications, tracks revisions, and updates entrie
   assert.equal(calls, 3);
 });
 
+test("hibo adapter derives deliverables from file tool events", () => {
+  const adapter = createHiboAdapter();
+  adapter.pushMany([
+    event("message.accepted", { message_id: "m-file", text: "生成一个页面" }),
+    event("turn.started", { trigger_message_id: "m-file" }, { turnId: "t-file" }),
+    event(
+      "tool.call",
+      {
+        step: 0,
+        call_id: "call-write-1",
+        name: "write_file",
+        args: {
+          path: "C:\\work\\workspace\\flowfield.html",
+          content: "<!doctype html>",
+        },
+      },
+      { turnId: "t-file" },
+    ),
+    event(
+      "tool.result",
+      {
+        step: 0,
+        call_id: "call-write-1",
+        ok: true,
+        preview: JSON.stringify({
+          bytes: 7130,
+          path: "C:\\work\\workspace\\flowfield.html",
+        }),
+      },
+      { turnId: "t-file" },
+    ),
+    event(
+      "tool.call",
+      {
+        step: 0,
+        call_id: "call-write-2",
+        name: "write_file",
+        args: { path: "_extract.js", content: "console.log(1)" },
+      },
+      { turnId: "t-file" },
+    ),
+    event(
+      "tool.result",
+      {
+        step: 0,
+        call_id: "call-write-2",
+        ok: true,
+        preview: JSON.stringify({ bytes: 15, path: "_extract.js" }),
+      },
+      { turnId: "t-file" },
+    ),
+    event(
+      "tool.call",
+      {
+        step: 0,
+        call_id: "call-shell-del",
+        name: "shell",
+        args: { command: "del _extract.js && dir /b" },
+      },
+      { turnId: "t-file" },
+    ),
+    event(
+      "tool.result",
+      { step: 0, call_id: "call-shell-del", ok: true, preview: "ok" },
+      { turnId: "t-file" },
+    ),
+    event(
+      "tool.call",
+      {
+        step: 0,
+        call_id: "call-edit",
+        name: "edit_file",
+        args: { path: "C:\\work\\workspace\\flowfield.html" },
+      },
+      { turnId: "t-file" },
+    ),
+    event(
+      "tool.result",
+      { step: 0, call_id: "call-edit", ok: true, preview: "{}" },
+      { turnId: "t-file" },
+    ),
+    event("turn.ended", { status: "completed" }, { turnId: "t-file" }),
+  ]);
+  adapter.flush();
+  const model = adapter.snapshot();
+  const assistant = model.entries.find((entry) => entry.kind === "assistant");
+  assert.ok(assistant);
+  const block = assistant.blocks.find((item) => item.kind === "deliverables");
+  assert.ok(block);
+  assert.equal(block.items.length, 1);
+  assert.equal(block.items[0].name, "flowfield.html");
+  assert.equal(block.items[0].path, "C:\\work\\workspace\\flowfield.html");
+  assert.equal(block.items[0].change, "created");
+  assert.equal(block.items[0].size, 7130);
+  assert.equal(block.items[0].mediaType, "text/html");
+  adapter.reset();
+  assert.equal(adapter.store.getSnapshot().model.entries.length, 0);
+  adapter.dispose();
+});
+
 test("timeline labels resolve locale and overrides", () => {
   const zh = resolveTimelineLabels("zh-CN");
   assert.equal(zh.processTitle, "执行过程");
