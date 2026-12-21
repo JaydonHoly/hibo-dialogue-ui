@@ -342,7 +342,7 @@ export function Composer({
         <div className="mt-0.5 flex items-center gap-0.5">
           {onAttachFiles ? (
             <button
-              className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground/65 transition-colors hover:bg-muted/60 hover:text-foreground/80 disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="grid size-6 shrink-0 place-items-center rounded-md bg-muted/60 text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground/80 disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               type="button"
               aria-label="添加附件"
               title="添加附件"
