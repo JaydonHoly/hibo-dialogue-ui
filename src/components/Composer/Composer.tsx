@@ -136,7 +136,6 @@ export function Composer({
     ? {
         backgroundColor: "color-mix(in srgb, var(--blue) 14%, transparent)",
         color: "color-mix(in srgb, var(--blue) 55%, transparent)",
-        boxShadow: "inset 0 0 0 1px color-mix(in srgb, var(--blue) 18%, transparent)",
       }
     : undefined;
   if (model && !modelChoices.includes(model)) modelChoices.unshift(model);
