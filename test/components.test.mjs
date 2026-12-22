@@ -367,6 +367,66 @@ test("deliverable cards open the browser viewer and support tabs", async () => {
   await view.unmount();
 });
 
+test("deliverables appear only after the assistant turn has finished", async () => {
+  const store = sdk.createTimelineStore(
+    [
+      {
+        kind: "assistant",
+        id: "a-pending-files",
+        status: "running",
+        blocks: [
+          {
+            kind: "deliverables",
+            id: "d-pending",
+            items: [
+              {
+                id: "f-pending",
+                name: "report.html",
+                path: "reports/report.html",
+                change: "created",
+              },
+            ],
+          },
+          { kind: "text", id: "t-pending", text: "正在生成报告" },
+        ],
+      },
+    ],
+    { batching: false },
+  );
+  const view = mount(null);
+  await view.render(
+    React.createElement(
+      sdk.TimelineProvider,
+      {
+        locale: "en",
+        fileBrowser: {
+          enabled: true,
+          resolveUrl: (item) => `/preview/${item.name}`,
+        },
+      },
+      React.createElement(sdk.TimelineChat, { store, title: "Chat" }),
+    ),
+  );
+  assert.doesNotMatch(view.container.textContent ?? "", /report\.html/);
+  assert.equal(
+    view.container.querySelector('button[aria-label="View details"]'),
+    null,
+  );
+
+  await act(async () => {
+    store.updateEntry("a-pending-files", (entry) => ({
+      ...entry,
+      status: "completed",
+    }));
+  });
+  assert.match(view.container.textContent ?? "", /report\.html/);
+  assert.ok(
+    view.container.querySelector('button[aria-label="View details"]'),
+  );
+  await view.unmount();
+  store.dispose();
+});
+
 test("TimelineChat header button opens and closes the side detail viewer", async () => {
   const view = mount(null);
   const model = sdk.createTimelineModel([

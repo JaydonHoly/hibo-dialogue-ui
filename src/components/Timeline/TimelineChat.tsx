@@ -79,6 +79,13 @@ function TimelineChatView({
     for (let entryIndex = model.entries.length - 1; entryIndex >= 0; entryIndex -= 1) {
       const entry = model.entries[entryIndex];
       if (!entry || entry.kind !== "assistant") continue;
+      if (
+        entry.status === "running" ||
+        entry.status === "blocked" ||
+        entry.status === "idle"
+      ) {
+        continue;
+      }
       for (let blockIndex = entry.blocks.length - 1; blockIndex >= 0; blockIndex -= 1) {
         const block = entry.blocks[blockIndex];
         if (!block || block.kind !== "deliverables" || block.items.length === 0) {

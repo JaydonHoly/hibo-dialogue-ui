@@ -391,15 +391,22 @@ function DefaultAssistantEntry({
             {processSegments}
           </CollapsibleRegion>
         ) : null}
-        {answerArea.map((block) => (
-          <div key={block.id}>
-            {renderAssistantBlock(
-              block as Exclude<TimelineBlock, TimelineProcessBlock>,
-              context,
-              handleLinkClick,
-            )}
-          </div>
-        ))}
+        {answerArea.map((block) => {
+          const waitingForTurn =
+            entry.status === "running" ||
+            entry.status === "blocked" ||
+            entry.status === "idle";
+          if (block.kind === "deliverables" && waitingForTurn) return null;
+          return (
+            <div key={block.id}>
+              {renderAssistantBlock(
+                block as Exclude<TimelineBlock, TimelineProcessBlock>,
+                context,
+                handleLinkClick,
+              )}
+            </div>
+          );
+        })}
         {entry.status === "running" ? (
           <TimelineRunningStatus createdAt={entry.createdAt} context={context} />
         ) : null}
