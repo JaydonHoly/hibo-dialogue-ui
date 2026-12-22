@@ -34,6 +34,7 @@ import {
   type DeliverableBrowserTab,
 } from "./DeliverableBrowser.tsx";
 import type { TimelineToolActivityFormatter } from "./activity.ts";
+import type { TimelineProcessDisplayMode } from "../../core/process-display.ts";
 
 export interface TimelineRenderContext {
   entry: TimelineEntry;
@@ -218,6 +219,7 @@ export interface TimelineConfig {
     context: TimelineRenderContext,
   ) => ReactNode | undefined;
   toolActivityFormatter?: TimelineToolActivityFormatter;
+  processDisplay: TimelineProcessDisplayMode;
   classNames: TimelineClassNames;
   slots: TimelineSlots;
   loadAttachment?: (artifact: string) => Promise<Blob>;
@@ -244,6 +246,7 @@ const defaultConfig: TimelineConfig = {
   theme: "light",
   components: {},
   toolRenderers: {},
+  processDisplay: "detailed",
   classNames: {},
   slots: {},
 };
@@ -277,6 +280,7 @@ export function TimelineProvider({
   renderBlock,
   renderEntry,
   toolActivityFormatter,
+  processDisplay,
   classNames,
   slots,
   loadAttachment,
@@ -493,6 +497,8 @@ export function TimelineProvider({
       renderEntry: renderEntry ?? parent?.renderEntry,
       toolActivityFormatter:
         toolActivityFormatter ?? parent?.toolActivityFormatter,
+      processDisplay:
+        processDisplay ?? parent?.processDisplay ?? "detailed",
       classNames: { ...parent?.classNames, ...classNames },
       slots: { ...parent?.slots, ...slots },
       loadAttachment:

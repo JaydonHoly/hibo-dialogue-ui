@@ -18,6 +18,12 @@ export type {
   TimelineLatestActivity,
   TimelineToolActivityFormatter,
 } from "./components/Timeline/activity.ts";
+export { resolveProcessPolicy } from "./core/process-display.ts";
+export type {
+  TimelineProcessDisplayMode,
+  TimelineProcessPolicy,
+  TimelineStepGrouping,
+} from "./core/process-display.ts";
 export {
   TimelineProvider,
   useTimelineConfig,

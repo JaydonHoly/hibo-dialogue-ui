@@ -130,7 +130,7 @@ test("Timeline renders neutral model with custom renderers, labels and blocks", 
       sdk.TimelineProvider,
       {
         locale: "en",
-        labels: { processTitle: "Steps" },
+        processDisplay: "verbose",
         toolRenderers: {
           custom_tool: (tool) =>
             React.createElement("span", { "data-test": "custom-tool" }, `CUSTOM:${tool.name}`),
@@ -152,17 +152,14 @@ test("Timeline renders neutral model with custom renderers, labels and blocks", 
 
   const text = view.container.textContent ?? "";
   assert.match(text, /Hello timeline/);
-  assert.match(text, /Ran: echo hi/);
+  assert.match(text, /deep thought/);
+  assert.match(text, /CUSTOM:custom_tool/);
+  assert.match(text, /Run command/);
+  assert.match(text, /echo hi/);
   assert.match(text, /TEXT:final answer/);
   assert.match(text, /CUSTOM_BLOCK/);
   assert.match(text, /report\.md/);
   assert.match(text, /System note/);
-
-  // Process content is folded by default; expand it to render custom tool.
-  const trigger = view.container.querySelector('button[aria-label="Steps"]');
-  await click(trigger);
-  assert.match(view.container.textContent ?? "", /CUSTOM:custom_tool/);
-  assert.match(view.container.textContent ?? "", /deep thought/);
 
   await view.unmount();
 });
@@ -569,7 +566,7 @@ test("custom link schemes and custom preview renderer are supported", async () =
   await view.unmount();
 });
 
-test("activity fold shows the latest thinking/tool line and follows updates", async () => {
+test("completed turns fold behind a turn summary and live rows stay inline", async () => {
   const store = sdk.createTimelineStore(
     [
       {
@@ -600,19 +597,20 @@ test("activity fold shows the latest thinking/tool line and follows updates", as
   await view.render(
     React.createElement(
       sdk.TimelineProvider,
-      { locale: "en", labels: { processTitle: "Steps" } },
+      { locale: "en" },
       React.createElement(sdk.TimelineChat, { store }),
     ),
   );
-  let trigger = view.container.querySelector('button[aria-label="Steps"]');
-  assert.ok(trigger);
-  assert.match(trigger.textContent ?? "", /Ran: npm test -- --coverage/);
-  assert.match(view.container.textContent ?? "", /最终回答/);
-  assert.doesNotMatch(view.container.textContent ?? "", /Completed/);
-  const ticker = view.container.querySelector(".hibo-activity-line");
-  assert.ok(ticker, "single-line activity ticker should exist");
-  await click(trigger);
-  assert.match(view.container.textContent ?? "", /先扫描 tests/);
+  let text = view.container.textContent ?? "";
+  assert.match(text, /Think/);
+  assert.match(text, /先扫描 tests/);
+  assert.match(text, /Run command/);
+  assert.match(text, /npm test -- --coverage/);
+  assert.match(text, /最终回答/);
+  const liveHeaderWrap = view.container.querySelector(
+    "[data-step-process] > div:first-child",
+  );
+  assert.ok(liveHeaderWrap?.hasAttribute("hidden"));
 
   await act(async () => {
     store.updateEntry("a-activity", (entry) => ({
@@ -622,28 +620,53 @@ test("activity fold shows the latest thinking/tool line and follows updates", as
         {
           kind: "thinking",
           id: "th-2",
-          text: "第一行旧内容\n正在分析覆盖率",
+          text: "第一行旧内容\n\n正在分析覆盖率",
           streaming: true,
         },
         ...entry.blocks.slice(2),
       ],
     }));
   });
-  trigger = view.container.querySelector('button[aria-label="Steps"]');
-  assert.match(trigger.textContent ?? "", /正在分析覆盖率/);
-  assert.doesNotMatch(trigger.textContent ?? "", /npm test/);
-  assert.doesNotMatch(trigger.textContent ?? "", /Completed/);
+  assert.match(view.container.textContent ?? "", /正在分析覆盖率/);
+
+  await act(async () => {
+    store.updateEntry("a-activity", (entry) => ({
+      ...entry,
+      status: "completed",
+      endedAt: entry.createdAt,
+    }));
+  });
+  text = view.container.textContent ?? "";
+  assert.match(text, /Completed/);
+  assert.doesNotMatch(text, /Run command/);
+  const turnButton = Array.from(view.container.querySelectorAll("button")).find(
+    (button) => button.textContent?.includes("Completed"),
+  );
+  assert.ok(turnButton);
+  await click(turnButton);
+  const groupHeader = view.container.querySelector(
+    '[data-step-process] > div:first-child [data-disclosure-row]',
+  );
+  assert.ok(groupHeader);
+  assert.match(groupHeader.textContent ?? "", /Ran commands/);
+  const groupBody = view.container.querySelector("[data-step-process-body]");
+  assert.ok(groupBody?.hasAttribute("hidden"));
+  await click(groupHeader);
+  assert.ok(groupBody && !groupBody.hasAttribute("hidden"));
+  text = view.container.textContent ?? "";
+  assert.match(text, /Run command/);
+  assert.match(text, /Think/);
   await view.unmount();
   store.dispose();
 });
 
-test("activity status prefixes describe thinking, reading and skill stages", async () => {
+test("process group headers use live activity and composed done titles", async () => {
   const view = mount(null);
   const renderWithBlocks = (blocks, entryStatus = "completed") =>
     view.render(
       React.createElement(
         sdk.TimelineProvider,
-        { locale: "en" },
+        { locale: "en", processDisplay: "standard" },
         React.createElement(sdk.Timeline, {
           model: sdk.createTimelineModel([
             { kind: "assistant", id: "a-status", status: entryStatus, blocks },
@@ -651,18 +674,27 @@ test("activity status prefixes describe thinking, reading and skill stages", asy
         }),
       ),
     );
-  const triggerText = () => {
-    const trigger = view.container.querySelector(
-      'button[aria-label="Process"]',
+  const groupHeader = () => {
+    const header = view.container.querySelector(
+      '[data-step-process] > div:first-child [data-disclosure-row]',
     );
-    assert.ok(trigger);
-    return trigger.textContent ?? "";
+    assert.ok(header);
+    return header.textContent ?? "";
   };
 
-  await renderWithBlocks([
-    { kind: "thinking", id: "th-done", text: "第一行\n先扫描 tests 目录" },
-  ]);
-  assert.match(triggerText(), /Finished analyzing: 先扫描 tests 目录/);
+  await renderWithBlocks(
+    [
+      {
+        kind: "thinking",
+        id: "th-stream",
+        text: "正在分析最新内容",
+        streaming: true,
+      },
+    ],
+    "running",
+  );
+  assert.match(groupHeader(), /Analyzing request/);
+  assert.match(groupHeader(), /正在分析最新内容/);
 
   await renderWithBlocks(
     [
@@ -681,7 +713,28 @@ test("activity status prefixes describe thinking, reading and skill stages", asy
     ],
     "running",
   );
-  assert.match(triggerText(), /Reading: src\/App\.tsx/);
+  assert.match(groupHeader(), /Reading files/);
+  assert.match(groupHeader(), /src\/App\.tsx/);
+
+  await renderWithBlocks(
+    [
+      {
+        kind: "tools",
+        id: "skill-running",
+        tools: [
+          {
+            id: "s1",
+            name: "load_skill",
+            status: "running",
+            args: { name: "hips-workspace-tools" },
+          },
+        ],
+      },
+    ],
+    "running",
+  );
+  assert.match(groupHeader(), /Loading skill/);
+  assert.match(groupHeader(), /hips-workspace-tools/);
 
   await renderWithBlocks([
     {
@@ -697,37 +750,16 @@ test("activity status prefixes describe thinking, reading and skill stages", asy
       ],
     },
   ]);
-  assert.match(triggerText(), /Read: src\/App\.tsx/);
-
-  await renderWithBlocks([
-    {
-      kind: "tools",
-      id: "skill-done",
-      tools: [
-        {
-          id: "s1",
-          name: "load_skill",
-          status: "ok",
-          args: { name: "hips-workspace-tools" },
-        },
-      ],
-    },
-  ]);
-  assert.match(triggerText(), /Loaded skill: hips-workspace-tools/);
-
-  await renderWithBlocks([
-    {
-      kind: "thinking",
-      id: "th-stream",
-      text: "正在分析最新内容",
-      streaming: true,
-    },
-  ], "running");
-  assert.match(triggerText(), /Analyzing request: 正在分析最新内容/);
+  const turnButton = Array.from(view.container.querySelectorAll("button")).find(
+    (button) => button.textContent?.includes("Completed"),
+  );
+  assert.ok(turnButton);
+  await click(turnButton);
+  assert.match(groupHeader(), /Read files/);
   await view.unmount();
 });
 
-test("text replies end the process fold and later process starts a new fold", async () => {
+test("reasoning lives in the process area while replies stay normal content", async () => {
   const view = mount(null);
   const model = sdk.createTimelineModel([
     {
@@ -757,29 +789,46 @@ test("text replies end the process fold and later process starts a new fold", as
   await view.render(
     React.createElement(
       sdk.TimelineProvider,
-      { locale: "en", labels: { processTitle: "Steps" } },
+      { locale: "en" },
       React.createElement(sdk.Timeline, { model }),
     ),
   );
-  const triggers = view.container.querySelectorAll('button[aria-label="Steps"]');
-  assert.equal(triggers.length, 2);
-  const initialText = view.container.textContent ?? "";
-  assert.match(initialText, /中间模型输出/);
-  assert.match(initialText, /最终回答/);
-  assert.doesNotMatch(initialText, /Interim reply/);
-
-  await click(triggers[0]);
   let text = view.container.textContent ?? "";
-  assert.match(text, /Thought/);
+  assert.match(text, /最终回答/);
+  assert.doesNotMatch(text, /中间模型输出/);
+  const turnButton = Array.from(view.container.querySelectorAll("button")).find(
+    (button) => button.textContent?.includes("Completed"),
+  );
+  assert.ok(turnButton);
+  await click(turnButton);
+  text = view.container.textContent ?? "";
+  assert.match(text, /中间模型输出/);
+  const groupHeaders = view.container.querySelectorAll(
+    '[data-step-process] > div:first-child [data-disclosure-row]',
+  );
+  assert.equal(groupHeaders.length, 2);
+  assert.match(groupHeaders[0].textContent ?? "", /Analysis completed/);
+  assert.match(groupHeaders[1].textContent ?? "", /Read files/);
+
+  await click(groupHeaders[0]);
+  text = view.container.textContent ?? "";
+  assert.match(text, /Think/);
   assert.match(text, /思考正文/);
 
-  await click(triggers[1]);
+  await click(groupHeaders[1]);
   text = view.container.textContent ?? "";
-  assert.match(text, /Read/);
+  assert.match(text, /Read file/);
   assert.match(text, /src\/App\.tsx/);
   const toolRow = Array.from(
-    view.container.querySelectorAll('[data-slot="collapsible-content"] button'),
-  ).find((button) => button.textContent?.includes("src/App.tsx"));
+    view.container.querySelectorAll(
+      "[data-step-process-body] [data-disclosure-row]",
+    ),
+  ).find(
+    (row) =>
+      row.textContent?.includes("src/App.tsx") &&
+      row.textContent.includes("Read file"),
+  );
+  assert.ok(toolRow);
   await click(toolRow);
   assert.match(view.container.textContent ?? "", /read output/);
   await view.unmount();
@@ -837,11 +886,21 @@ test("tool components render structured previews instead of raw envelopes", asyn
       React.createElement(sdk.Timeline, { model }),
     ),
   );
-  await click(view.container.querySelector('button[aria-label="执行过程"]'));
-  const panel = view.container.querySelector('[data-slot="collapsible-content"]');
-  const shellRow = Array.from(panel.querySelectorAll("button")).find((button) =>
-    button.textContent?.includes("ls -la"),
+  const turnButton = Array.from(view.container.querySelectorAll("button")).find(
+    (button) => button.textContent?.includes("已完成"),
   );
+  assert.ok(turnButton);
+  await click(turnButton);
+  const groupHeader = view.container.querySelector(
+    '[data-step-process] > div:first-child [data-disclosure-row]',
+  );
+  assert.ok(groupHeader);
+  await click(groupHeader);
+  const shellRow = Array.from(
+    view.container.querySelectorAll(
+      "[data-step-process-body] [data-disclosure-row]",
+    ),
+  ).find((row) => row.textContent?.includes("ls -la"));
   assert.ok(shellRow);
   await click(shellRow);
   const text = view.container.textContent ?? "";
@@ -849,8 +908,14 @@ test("tool components render structured previews instead of raw envelopes", asyn
   assert.match(text, /退出码 1/);
   assert.match(text, /19 ms/);
   assert.doesNotMatch(text, /\\"duration_ms\\"|"exit_code"/);
-  const writeRow = Array.from(panel.querySelectorAll("button")).find((button) =>
-    button.textContent?.includes("reports/report.md"),
+  const writeRow = Array.from(
+    view.container.querySelectorAll(
+      "[data-step-process-body] [data-disclosure-row]",
+    ),
+  ).find(
+    (row) =>
+      row.textContent?.includes("reports/report.md") &&
+      row.textContent.includes("写入文件"),
   );
   assert.ok(writeRow);
   await click(writeRow);

@@ -108,6 +108,37 @@ export interface TimelineLabels {
   toolExitCode: (code: number) => string;
   toolDuration: (ms: number) => string;
   toolTruncated: string;
+  reasoningTitle: string;
+  processSeparator: string;
+  processSharedPrefix: string;
+  processJoinTwo: (first: string, second: string) => string;
+  processComma: string;
+  processMore: (title: string) => string;
+  activityWebFetching: string;
+  activityWebFetchDone: string;
+  activityQuestionsWaiting: string;
+  activityQuestionsDone: string;
+  activitySubagentsRunning: string;
+  activitySubagentsDone: string;
+  activityPlanRunning: string;
+  activityPlanDone: string;
+  toolTitleRunCommand: string;
+  toolTitleReadFile: string;
+  toolTitleWriteFile: string;
+  toolTitleEditFile: string;
+  toolTitleDeleteFile: string;
+  toolTitleSearchCode: string;
+  toolTitleWebSearch: string;
+  toolTitleWebFetch: string;
+  toolTitleLoadSkill: string;
+  toolTitleQuestions: string;
+  toolTitleCallTool: string;
+  turnProcessCompleted: string;
+  turnProcessCompletedIn: (duration: string) => string;
+  turnProcessFailed: string;
+  turnProcessStopped: string;
+  durationSeconds: (seconds: number) => string;
+  durationMinutes: (minutes: number, seconds: number) => string;
 }
 
 const zhCN: TimelineLabels = {
@@ -197,34 +228,66 @@ const zhCN: TimelineLabels = {
   download: "下载",
   downloadDeliverable: (name) => `下载：${name}`,
   activitySeparator: "：",
-  activityAnalyzing: "正在分析需求",
-  activityAnalyzed: "分析完成",
-  activityReading: "正在读取",
-  activityRead: "已读取",
-  activityWriting: "正在写入",
-  activityWritten: "已写入",
-  activityEditing: "正在修改",
-  activityEdited: "已修改",
-  activityDeleting: "正在删除",
-  activityDeleted: "已删除",
-  activityCommandRunning: "正在运行",
-  activityCommandDone: "已运行",
-  activitySearching: "正在搜索",
-  activitySearchDone: "搜索完成",
-  activityWebRunning: "正在联网搜索",
-  activityWebDone: "联网搜索完成",
+  activityAnalyzing: "正在分析请求",
+  activityAnalyzed: "已完成分析",
+  activityReading: "正在读取文件",
+  activityRead: "已读取文件",
+  activityWriting: "正在写入文件",
+  activityWritten: "已写入文件",
+  activityEditing: "正在编辑文件",
+  activityEdited: "修改了文件",
+  activityDeleting: "正在删除文件",
+  activityDeleted: "删除了文件",
+  activityCommandRunning: "正在运行命令",
+  activityCommandDone: "执行了命令",
+  activitySearching: "正在搜索代码",
+  activitySearchDone: "已搜索代码",
+  activityWebRunning: "正在搜索网页",
+  activityWebDone: "已搜索网页",
+  activityWebFetching: "正在访问网页",
+  activityWebFetchDone: "已访问网页",
+  activityQuestionsWaiting: "等待你的操作",
+  activityQuestionsDone: "向你提出了问题",
+  activitySubagentsRunning: "正在协调子智能体",
+  activitySubagentsDone: "已协调子智能体",
+  activityPlanRunning: "正在更新计划",
+  activityPlanDone: "更新了计划",
   activitySkillLoading: "正在加载技能",
-  activitySkillLoaded: "技能已加载",
+  activitySkillLoaded: "已加载技能",
   activityToolRunning: "正在调用工具",
-  activityToolDone: "工具调用完成",
+  activityToolDone: "已调用工具",
   activityGenerating: "正在生成回复",
-  activityGenerated: "回复生成完成",
+  activityGenerated: "回复已生成",
   activityFailed: "执行失败",
   historyThinking: "已思考",
   historyThinkingRunning: "正在思考",
   toolExitCode: (code) => `退出码 ${code}`,
   toolDuration: (ms) => `${ms} ms`,
   toolTruncated: "输出已截断",
+  reasoningTitle: "思考",
+  processSeparator: " · ",
+  processSharedPrefix: "已",
+  processJoinTwo: (first, second) => `${first}并${second}`,
+  processComma: "，",
+  processMore: (title) => `${title}等`,
+  toolTitleRunCommand: "运行命令",
+  toolTitleReadFile: "读取文件",
+  toolTitleWriteFile: "写入文件",
+  toolTitleEditFile: "修改文件",
+  toolTitleDeleteFile: "删除文件",
+  toolTitleSearchCode: "搜索代码",
+  toolTitleWebSearch: "搜索网页",
+  toolTitleWebFetch: "访问网页",
+  toolTitleLoadSkill: "加载技能",
+  toolTitleQuestions: "向你提问",
+  toolTitleCallTool: "调用工具",
+  turnProcessCompleted: "已完成",
+  turnProcessCompletedIn: (duration) => `已完成，用时 ${duration}`,
+  turnProcessFailed: "处理失败",
+  turnProcessStopped: "已停止",
+  durationSeconds: (seconds) => `${seconds} 秒`,
+  durationMinutes: (minutes, seconds) =>
+    seconds > 0 ? `${minutes} 分 ${seconds} 秒` : `${minutes} 分`,
 };
 
 const en: TimelineLabels = {
@@ -317,25 +380,33 @@ const en: TimelineLabels = {
   downloadDeliverable: (name) => `Download ${name}`,
   activitySeparator: ": ",
   activityAnalyzing: "Analyzing request",
-  activityAnalyzed: "Finished analyzing",
-  activityReading: "Reading",
-  activityRead: "Read",
-  activityWriting: "Writing",
-  activityWritten: "Wrote",
-  activityEditing: "Editing",
-  activityEdited: "Edited",
-  activityDeleting: "Deleting",
-  activityDeleted: "Deleted",
-  activityCommandRunning: "Running",
-  activityCommandDone: "Ran",
-  activitySearching: "Searching",
-  activitySearchDone: "Searched",
+  activityAnalyzed: "Analysis completed",
+  activityReading: "Reading files",
+  activityRead: "Read files",
+  activityWriting: "Writing files",
+  activityWritten: "Wrote files",
+  activityEditing: "Editing files",
+  activityEdited: "Edited files",
+  activityDeleting: "Deleting files",
+  activityDeleted: "Deleted files",
+  activityCommandRunning: "Running commands",
+  activityCommandDone: "Ran commands",
+  activitySearching: "Searching code",
+  activitySearchDone: "Searched code",
   activityWebRunning: "Searching the web",
   activityWebDone: "Searched the web",
+  activityWebFetching: "Visiting web pages",
+  activityWebFetchDone: "Visited web pages",
+  activityQuestionsWaiting: "Waiting for your action",
+  activityQuestionsDone: "Asked questions",
+  activitySubagentsRunning: "Coordinating subagents",
+  activitySubagentsDone: "Coordinated subagents",
+  activityPlanRunning: "Updating the plan",
+  activityPlanDone: "Updated the plan",
   activitySkillLoading: "Loading skill",
   activitySkillLoaded: "Loaded skill",
-  activityToolRunning: "Calling tool",
-  activityToolDone: "Called tool",
+  activityToolRunning: "Calling tools",
+  activityToolDone: "Called tools",
   activityGenerating: "Generating reply",
   activityGenerated: "Reply ready",
   activityFailed: "Failed",
@@ -344,6 +415,30 @@ const en: TimelineLabels = {
   toolExitCode: (code) => `Exit code ${code}`,
   toolDuration: (ms) => `${ms} ms`,
   toolTruncated: "Output truncated",
+  reasoningTitle: "Think",
+  processSeparator: " · ",
+  processSharedPrefix: "",
+  processJoinTwo: (first, second) => `${first} and ${second}`,
+  processComma: ", ",
+  processMore: (title) => `${title}, etc.`,
+  toolTitleRunCommand: "Run command",
+  toolTitleReadFile: "Read file",
+  toolTitleWriteFile: "Write file",
+  toolTitleEditFile: "Edit file",
+  toolTitleDeleteFile: "Delete file",
+  toolTitleSearchCode: "Search code",
+  toolTitleWebSearch: "Search web",
+  toolTitleWebFetch: "Visit web page",
+  toolTitleLoadSkill: "Load skill",
+  toolTitleQuestions: "Ask user",
+  toolTitleCallTool: "Call tool",
+  turnProcessCompleted: "Completed",
+  turnProcessCompletedIn: (duration) => `Completed in ${duration}`,
+  turnProcessFailed: "Failed",
+  turnProcessStopped: "Stopped",
+  durationSeconds: (seconds) => `${seconds}s`,
+  durationMinutes: (minutes, seconds) =>
+    seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`,
 };
 
 export function resolveTimelineLabels(

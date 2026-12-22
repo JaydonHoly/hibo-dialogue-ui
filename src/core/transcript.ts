@@ -26,6 +26,7 @@ export interface TurnEntry {
   turnId: string;
   triggerMessageId: string | null;
   startedAt: string | null;
+  endedAt?: string | null;
   status: "running" | "blocked" | "completed" | "canceled" | "failed" | "idle";
   /** 每次事件改写后递增，供 UI 做增量 memo 与 blocks 缓存 */
   revision?: number;
@@ -75,6 +76,7 @@ function ensureTurn(
       turnId,
       triggerMessageId: null,
       startedAt: timestamp,
+      endedAt: null,
       status: "running",
       revision: 0,
       tools: [],
@@ -325,6 +327,7 @@ export function applyTranscriptEvent(transcript: Transcript, event: TurnEvent): 
       const status =
         data.status === "canceled" || data.status === "failed" ? data.status : "completed";
       turn.status = status;
+      turn.endedAt = event.ts ?? new Date().toISOString();
       turn.end = {
         status,
         reason: typeof data.reason === "string" ? data.reason : null,

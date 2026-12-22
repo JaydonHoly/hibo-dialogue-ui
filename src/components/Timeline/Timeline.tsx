@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckIcon,
-  ChevronRightIcon,
+  ChevronDownIcon,
   CopyIcon,
-  SparklesIcon,
 } from "lucide-react";
 import {
   Message,
@@ -14,16 +13,9 @@ import {
 import { Shimmer } from "@/components/base/shimmer";
 import { Markdown, type MarkdownProps } from "@/components/Conversation/Markdown";
 import { UserMessage } from "@/components/Conversation/UserMessage";
-import { ShellTool, isShellTool } from "@/components/tools/ShellTool";
-import { ToolCall } from "@/components/tools/ToolCall";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
-import type { ToolEntry, UserEntry } from "../../core/transcript.ts";
+import type { UserEntry } from "../../core/transcript.ts";
 import type {
   TimelineAssistantEntry,
   TimelineBlock,
@@ -31,16 +23,11 @@ import type {
   TimelineEntry,
   TimelineModel,
   TimelineSystemEntry,
-  TimelineTool,
   TimelineUserEntry,
 } from "../../core/timeline.ts";
+import { resolveProcessPolicy } from "../../core/process-display.ts";
 import { DeliverablesBlock } from "./DeliverablesBlock";
-import { ActivityTicker } from "./ActivityTicker.tsx";
-import { ActivityIcon } from "./ActivityIcon.tsx";
-import {
-  getActivityStatusLabel,
-  getLatestTimelineActivity,
-} from "./activity.ts";
+import { ProcessGroup } from "./ProcessGroup.tsx";
 import {
   TimelineConfigContext,
   useTimelineConfig,
@@ -50,54 +37,20 @@ import {
   type TimelineSlots,
 } from "./context.tsx";
 
-function toLegacyTool(tool: TimelineTool): ToolEntry {
-  return {
-    callId: tool.id,
-    name: tool.name,
-    args: tool.args,
-    step: 0,
-    state:
-      tool.status === "running"
-        ? "running"
-        : tool.status === "ok"
-          ? "ok"
-          : "fail",
-    ok: tool.status === "ok" ? true : tool.status === "error" ? false : null,
-    code: tool.code ?? null,
-    preview: tool.preview ?? null,
-    output: tool.output ?? "",
-  };
-}
-
-function ToolView({
-  tool,
-  context,
-  plain = false,
-}: {
-  tool: TimelineTool;
-  context: TimelineRenderContext;
-  plain?: boolean;
-}) {
-  const { config } = context;
-  const renderer = config.toolRenderers[tool.name] ?? config.renderTool;
-  if (renderer) return <>{renderer(tool, context)}</>;
-  if (config.components.Tool) {
-    const CustomTool = config.components.Tool;
-    return <CustomTool tool={tool} context={context} />;
-  }
-  const legacy = toLegacyTool(tool);
-  return isShellTool(legacy) ? (
-    <ShellTool tool={legacy} plain={plain} />
-  ) : (
-    <ToolCall tool={legacy} plain={plain} />
-  );
-}
-
 function formatElapsed(milliseconds: number): string {
   const total = Math.max(0, Math.floor(milliseconds / 1000));
   const minutes = Math.floor(total / 60);
   const seconds = total % 60;
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+function formatDuration(
+  milliseconds: number,
+  labels: TimelineRenderContext["labels"],
+): string {
+  const seconds = Math.max(1, Math.round(milliseconds / 1000));
+  if (seconds < 60) return labels.durationSeconds(seconds);
+  return labels.durationMinutes(Math.floor(seconds / 60), seconds % 60);
 }
 
 function TimelineRunningStatus({
@@ -116,7 +69,10 @@ function TimelineRunningStatus({
   const parsed = createdAt ? Date.parse(createdAt) : Number.NaN;
   const start = Number.isFinite(parsed) ? parsed : fallbackStart.current;
   return (
-    <div className="flex items-center gap-2 text-xs text-muted-foreground" aria-live="polite">
+    <div
+      className="flex items-center gap-2 text-xs text-muted-foreground"
+      aria-live="polite"
+    >
       <Spinner className="size-3.5" />
       <Shimmer className="font-medium" duration={1.8}>
         {context.labels.runningElapsed}
@@ -126,149 +82,44 @@ function TimelineRunningStatus({
   );
 }
 
-function ActivityHistoryBlock({
-  block,
-  context,
-}: {
-  block: TimelineBlock;
-  context: TimelineRenderContext;
-}) {
-  const { config, labels } = context;
-  if (block.kind === "thinking") {
-    if (config.components.Thinking) {
-      const CustomThinking = config.components.Thinking;
-      return <CustomThinking block={block} context={context} />;
-    }
-    return (
-      <div
-        className={cn(
-          "flex items-start gap-2 rounded-md px-1.5 py-1",
-          config.classNames.thinking,
-        )}
-      >
-        <span className="grid h-5 w-3.5 shrink-0 place-items-center">
-          <SparklesIcon className="size-3.5 text-muted-foreground/45" />
-        </span>
-        <span className="shrink-0 whitespace-nowrap text-[12px] font-medium leading-5 text-muted-foreground/80">
-          {block.streaming
-            ? labels.historyThinkingRunning
-            : labels.historyThinking}
-        </span>
-        <span className="shrink-0 text-[12px] leading-5 text-muted-foreground/30">
-          {labels.activitySeparator}
-        </span>
-        <div className="min-w-0 flex-1 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-muted-foreground">
-          {block.text}
-          {block.streaming ? (
-            <span className="ml-0.5 inline-block h-3 w-1.5 animate-pulse bg-muted-foreground/60 align-middle" />
-          ) : null}
-        </div>
-      </div>
-    );
-  }
-  if (block.kind === "tools") {
-    if (config.components.Tools) {
-      const CustomTools = config.components.Tools;
-      return <CustomTools block={block} context={context} />;
-    }
-    return (
-      <div className="space-y-0.5">
-        {block.tools.map((tool) => (
-          <div key={tool.id} className={cn(config.classNames.tool)}>
-            <ToolView tool={tool} context={context} plain />
-          </div>
-        ))}
-      </div>
-    );
-  }
-  return null;
-}
-
-function DefaultActivityFold({
-  blocks,
-  context,
-}: {
-  blocks: TimelineBlock[];
-  context: TimelineRenderContext;
-}) {
-  const { config, labels } = context;
-  const activity = useMemo(
-    () => getLatestTimelineActivity(blocks, config.toolActivityFormatter),
-    [blocks, config.toolActivityFormatter],
-  );
-  const [open, setOpen] = useState(false);
-  if (!activity) return null;
-  const statusLabel = getActivityStatusLabel(activity, labels);
-  const fallback =
-    activity.kind === "thinking" && !activity.text ? "…" : "";
-  const content = activity.text || fallback;
-  const running = activity.status === "running" || activity.streaming;
-  const failed = activity.status === "error";
-  return (
-    <Collapsible
-      className={cn("group/process not-prose w-full", config.classNames.process)}
-      open={open}
-      onOpenChange={setOpen}
-    >
-      <CollapsibleTrigger
-        aria-label={labels.processTitle}
-        className={cn(
-          "group/head -mx-2 flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted/30 group-data-[open]/process:bg-muted/20",
-          config.classNames.processHeader,
-        )}
-      >
-        <span className="grid h-5 w-3.5 shrink-0 place-items-center">
-          <ActivityIcon activity={activity} />
-        </span>
-        <span
-          className={cn(
-            "shrink-0 whitespace-nowrap text-[12px] font-medium leading-5",
-            running
-              ? "text-foreground/80"
-              : failed
-                ? "text-destructive/90"
-                : "text-muted-foreground/80",
-          )}
-        >
-          {statusLabel}
-        </span>
-        <span className="shrink-0 text-[12px] leading-5 text-muted-foreground/30">
-          {labels.activitySeparator}
-        </span>
-        <ActivityTicker
-          text={content}
-          fullText={activity.fullText || content}
-          running={running}
-          failed={failed}
-          mono={activity.kind === "tool" && activity.category === "shell"}
-        />
-        <ChevronRightIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground/40 transition-transform group-data-[open]/process:rotate-90" />
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <div
-          className={cn(
-            "mt-1.5 rounded-xl border border-border/45 bg-muted/20 p-1",
-            config.classNames.processContent,
-          )}
-        >
-          <div className="space-y-0">
-            {blocks.map((block) => (
-              <ActivityHistoryBlock
-                key={block.id}
-                block={block}
-                context={context}
-              />
-            ))}
-          </div>
-        </div>
-      </CollapsibleContent>
-    </Collapsible>
-  );
-}
-
 type AssistantSegment =
   | { kind: "process"; blocks: TimelineProcessBlock[] }
   | { kind: "block"; block: TimelineBlock };
+
+function splitAssistantTurn(blocks: TimelineBlock[]): {
+  processArea: TimelineBlock[];
+  answerArea: TimelineBlock[];
+} {
+  let finalTextIndex = -1;
+  for (let index = blocks.length - 1; index >= 0; index -= 1) {
+    if (blocks[index]?.kind === "text") {
+      finalTextIndex = index;
+      break;
+    }
+  }
+  const processArea: TimelineBlock[] = [];
+  const answerArea: TimelineBlock[] = [];
+  blocks.forEach((block, index) => {
+    if (block.kind === "deliverables" || block.kind === "custom") {
+      answerArea.push(block);
+      return;
+    }
+    if (index === finalTextIndex) {
+      answerArea.push(block);
+      return;
+    }
+    if (block.kind === "text") {
+      if (finalTextIndex >= 0 && index > finalTextIndex) {
+        answerArea.push(block);
+      } else {
+        processArea.push(block);
+      }
+      return;
+    }
+    processArea.push(block);
+  });
+  return { processArea, answerArea };
+}
 
 function groupAssistantSegments(blocks: TimelineBlock[]): AssistantSegment[] {
   const segments: AssistantSegment[] = [];
@@ -386,10 +237,19 @@ function DefaultAssistantEntry({
       ctrlKey: event.ctrlKey,
       shiftKey: event.shiftKey,
     });
-  const segments = useMemo(
-    () => groupAssistantSegments(entry.blocks),
+  const policy = useMemo(
+    () => resolveProcessPolicy(config.processDisplay),
+    [config.processDisplay],
+  );
+  const { processArea, answerArea } = useMemo(
+    () => splitAssistantTurn(entry.blocks),
     [entry.blocks],
   );
+  const segments = useMemo(
+    () => groupAssistantSegments(processArea),
+    [processArea],
+  );
+  const [turnOpen, setTurnOpen] = useState(false);
   const CustomProcess = config.components.Process;
   const fullText = useMemo(
     () =>
@@ -408,40 +268,120 @@ function DefaultAssistantEntry({
     ? labels.failureDetail(failureDetail)
     : labels.failed(entry.endCode);
 
+  const hasProcess = segments.length > 0;
+  const turnClosed =
+    entry.status === "completed" ||
+    entry.status === "failed" ||
+    entry.status === "canceled";
+  const completed = entry.status === "completed";
+  const hasTurnHeader =
+    policy.foldCompletedTurns && hasProcess && turnClosed;
+  const foldableTurn =
+    policy.foldCompletedTurns && hasProcess && completed;
+  const processVisible =
+    hasProcess && (!hasTurnHeader || !completed || turnOpen);
+  const grouped =
+    policy.stepGrouping === "collapsed" ||
+    (policy.stepGrouping === "history" && turnClosed);
+
+  let turnLabel = labels.turnProcessCompleted;
+  if (entry.status === "failed") {
+    turnLabel = labels.turnProcessFailed;
+  } else if (entry.status === "canceled") {
+    turnLabel = labels.turnProcessStopped;
+  } else if (completed) {
+    const start = entry.createdAt ? Date.parse(entry.createdAt) : Number.NaN;
+    const end = entry.endedAt ? Date.parse(entry.endedAt) : Number.NaN;
+    if (Number.isFinite(start) && Number.isFinite(end) && end >= start) {
+      turnLabel = labels.turnProcessCompletedIn(
+        formatDuration(end - start, labels),
+      );
+    }
+  }
+
   return (
     <Message className={cn("gap-2", config.classNames.entry)} from="assistant">
       <MessageContent
         className={cn(
-          "w-full max-w-full gap-5",
+          "w-full max-w-full gap-4",
           config.classNames.assistantEntry,
         )}
       >
-        {segments.map((segment) => {
-          if (segment.kind === "process") {
-            return CustomProcess ? (
-              <CustomProcess
-                key={segment.blocks[0]?.id ?? "process"}
-                blocks={segment.blocks}
-                context={context}
+        {hasTurnHeader ? (
+          <button
+            type="button"
+            className={cn(
+              "flex h-[33px] w-full shrink-0 items-center border-b border-border/60 pb-2 text-left text-[14px] leading-6 text-muted-foreground transition-colors hover:text-foreground/80 disabled:cursor-default disabled:hover:text-muted-foreground",
+              config.classNames.processHeader,
+            )}
+            disabled={!foldableTurn}
+            aria-expanded={foldableTurn ? turnOpen : undefined}
+            onClick={() => {
+              if (foldableTurn) setTurnOpen((value) => !value);
+            }}
+          >
+            <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
+              {turnLabel}
+            </span>
+            {foldableTurn ? (
+              <ChevronDownIcon
+                className={cn(
+                  "ml-1 size-3.5 shrink-0 transition-transform duration-100",
+                  turnOpen && "rotate-180",
+                )}
               />
-            ) : (
-              <DefaultActivityFold
-                key={segment.blocks[0]?.id ?? "process"}
-                blocks={segment.blocks}
-                context={context}
-              />
-            );
-          }
-          return (
-            <div key={segment.block.id}>
-              {renderAssistantBlock(
-                segment.block as Exclude<TimelineBlock, TimelineProcessBlock>,
-                context,
-                handleLinkClick,
-              )}
-            </div>
-          );
-        })}
+            ) : null}
+          </button>
+        ) : null}
+        {processVisible
+          ? segments.map((segment, index) => {
+              if (segment.kind === "process") {
+                const key = segment.blocks[0]?.id ?? `process-${index}`;
+                if (CustomProcess) {
+                  return (
+                    <CustomProcess
+                      key={key}
+                      blocks={segment.blocks}
+                      context={context}
+                    />
+                  );
+                }
+                const liveGroup =
+                  entry.status === "running" && index === segments.length - 1;
+                return (
+                  <ProcessGroup
+                    key={key}
+                    blocks={segment.blocks}
+                    live={liveGroup}
+                    grouped={grouped}
+                    policy={policy}
+                    context={context}
+                  />
+                );
+              }
+              return (
+                <div key={segment.block.id}>
+                  {renderAssistantBlock(
+                    segment.block as Exclude<
+                      TimelineBlock,
+                      TimelineProcessBlock
+                    >,
+                    context,
+                    handleLinkClick,
+                  )}
+                </div>
+              );
+            })
+          : null}
+        {answerArea.map((block) => (
+          <div key={block.id}>
+            {renderAssistantBlock(
+              block as Exclude<TimelineBlock, TimelineProcessBlock>,
+              context,
+              handleLinkClick,
+            )}
+          </div>
+        ))}
         {entry.status === "running" ? (
           <TimelineRunningStatus createdAt={entry.createdAt} context={context} />
         ) : null}
@@ -450,7 +390,7 @@ function DefaultAssistantEntry({
             {labels.blockedWithCode(entry.blocked?.code)}
           </div>
         ) : null}
-        {entry.status === "canceled" ? (
+        {entry.status === "canceled" && !hasTurnHeader ? (
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
             {labels.canceled}
           </div>

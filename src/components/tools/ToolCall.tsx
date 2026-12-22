@@ -1,17 +1,17 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { DisclosureRow } from "@/components/base/disclosure-row.tsx";
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
-import { useTimelineLabels } from "@/components/Timeline/context";
-import { ActivityIcon } from "@/components/Timeline/ActivityIcon.tsx";
+  useTimelineConfig,
+  useTimelineLabels,
+} from "@/components/Timeline/context";
+import { ProcessIcon } from "@/components/Timeline/ProcessIcon.tsx";
 import {
-  getActivityStatusLabel,
-  toolActivityFromLegacy,
-} from "@/components/Timeline/activity.ts";
+  processCategoryOfTool,
+  toolRowSummary,
+  toolRowTitle,
+} from "@/components/Timeline/process-summary.ts";
+import { formatToolActivity } from "@/components/Timeline/activity.ts";
 import { cn } from "@/lib/utils";
-import { ChevronRightIcon, WrenchIcon } from "lucide-react";
 import type { TimelineLabels } from "../../core/labels.ts";
 import type { ToolEntry } from "../../core/transcript.ts";
 import {
@@ -19,7 +19,6 @@ import {
   parseToolPreview,
   type ParsedToolPreview,
 } from "./tool-preview.ts";
-import { ToolStatus } from "./ToolStatus.tsx";
 
 const TOOL_TITLES: Record<string, string> = {
   read_file: "读取文件",
@@ -252,6 +251,12 @@ function ParsedPreviewView({
   return <ValueView value={value} />;
 }
 
+function firstLine(text: string): string {
+  const trimmed = text.trim();
+  const newline = trimmed.indexOf("\n");
+  return newline === -1 ? trimmed : trimmed.slice(0, newline);
+}
+
 export function ToolCall({
   tool,
   defaultOpen = false,
@@ -264,88 +269,80 @@ export function ToolCall({
   className?: string;
 }) {
   const labels = useTimelineLabels();
-  const activity = toolActivityFromLegacy(tool);
-  const statusLabel = getActivityStatusLabel(activity, labels);
-  const { title, translated } = toolTitle(tool.name || "tool");
+  const config = useTimelineConfig();
+  const [open, setOpen] = useState(defaultOpen);
+  const {
+    title: legacyTitle,
+    translated,
+  } = toolTitle(tool.name || "tool");
+  void legacyTitle;
   const args = tool.args;
   const argEntries = isPlainObject(args) ? Object.entries(args) : [];
   const hasArgs =
     argEntries.length > 0 || (args !== null && args !== undefined && !isPlainObject(args));
   const result = parseToolPreview(tool.preview);
+  const progressStatus =
+    tool.state === "running" ? "running" : tool.state === "ok" ? "ok" : "error";
+  const formatter = config.toolActivityFormatter ?? formatToolActivity;
+  const summary = toolRowSummary(
+    {
+      id: tool.callId,
+      name: tool.name,
+      args: tool.args,
+      status: progressStatus,
+      code: tool.code,
+      preview: tool.preview,
+      output: tool.output,
+    },
+    formatter,
+  );
+  const category = processCategoryOfTool(tool.name);
+  const running = tool.state === "running";
+  const failed = tool.state === "fail";
+  const errorSummary =
+    failed && result.kind !== "empty" && result.text
+      ? firstLine(result.text)
+      : null;
+  const expandable =
+    hasArgs || Boolean(tool.output) || result.kind !== "empty" || Boolean(tool.code);
+  const collapsedContent = (
+    <>
+      <span
+        className="mx-2 h-0.5 w-0.5 shrink-0 rounded-full bg-muted-foreground/45"
+        aria-hidden="true"
+      />
+      <span
+        className={cn(
+          "min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] leading-6",
+          failed && "text-destructive",
+        )}
+        title={summary}
+      >
+        {errorSummary ?? summary}
+      </span>
+    </>
+  );
 
   return (
-    <Collapsible
+    <div
       className={cn(
-        "group/tool not-prose w-full",
-        !plain && "rounded-md border border-border/80 bg-background",
+        "not-prose w-full",
+        !plain && "rounded-md border border-border/80 bg-background px-2 py-1",
         className,
       )}
-      defaultOpen={defaultOpen}
     >
-      <CollapsibleTrigger
-        className={cn(
-          "group/head flex w-full text-left",
-          plain
-            ? "items-start gap-2 rounded-md px-1.5 py-1 transition-colors hover:bg-background/70"
-            : "items-center justify-between gap-3 px-3 py-2",
-        )}
+      <DisclosureRow
+        icon={<ProcessIcon category={category} running={running} failed={failed} />}
+        title={toolRowTitle(tool, labels)}
+        running={running}
+        open={open}
+        expandable={expandable}
+        expandOnRowClick
+        keepContentWhenOpen
+        onToggle={() => setOpen((value) => !value)}
+        collapsedContent={collapsedContent}
       >
-        {plain ? (
-          <>
-            <span className="grid h-5 w-3.5 shrink-0 place-items-center">
-              <ActivityIcon activity={activity} />
-            </span>
-            <span
-              className={cn(
-                "shrink-0 whitespace-nowrap text-[12px] font-medium leading-5",
-                activity.status === "error"
-                  ? "text-destructive/90"
-                  : "text-muted-foreground/80",
-              )}
-            >
-              {statusLabel}
-            </span>
-            <span className="shrink-0 text-[12px] leading-5 text-muted-foreground/30">
-              {labels.activitySeparator}
-            </span>
-            <span
-              className="min-w-0 flex-1 truncate text-[13px] leading-5 text-foreground/85"
-              title={activity.fullText}
-            >
-              {activity.text}
-            </span>
-            <ChevronRightIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground/40 transition-transform group-data-[open]/tool:rotate-90" />
-          </>
-        ) : (
-          <>
-            <div className="flex min-w-0 items-center gap-2">
-              <WrenchIcon className="size-3.5 shrink-0 text-muted-foreground" />
-              <span
-                className="truncate text-[12px] font-normal tracking-tight"
-                title={tool.name}
-              >
-                {title}
-              </span>
-              {translated && tool.name ? (
-                <span className="hidden truncate font-mono text-[10px] text-muted-foreground/60 sm:inline">
-                  {tool.name}
-                </span>
-              ) : null}
-              <ToolStatus state={tool.state} />
-            </div>
-            <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground transition-all group-data-[open]/tool:rotate-90" />
-          </>
-        )}
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <div
-          className={cn(
-            "space-y-2 text-xs leading-relaxed",
-            plain
-              ? "mb-1.5 ml-5 mr-1 rounded-lg border border-border/45 bg-background/70 px-2.5 py-2"
-              : "px-3 pb-3",
-          )}
-        >
+        <div className="mb-1 ml-1 mt-1 space-y-2 rounded-lg border border-border/45 bg-muted/25 px-3 py-2 text-xs leading-relaxed">
           {hasArgs ? (
             argEntries.length > 0 ? (
               <div className="space-y-1">
@@ -370,7 +367,7 @@ export function ToolCall({
             )
           ) : null}
           {tool.output ? (
-            <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/50 px-2.5 py-2 font-mono text-[11.5px] leading-relaxed text-muted-foreground">
+            <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md bg-background/70 px-2.5 py-2 font-mono text-[11.5px] leading-relaxed text-muted-foreground">
               {tool.output}
               {tool.state === "running" ? (
                 <span className="ml-0.5 inline-block h-3 w-1.5 animate-pulse bg-muted-foreground/60 align-middle" />
@@ -384,12 +381,12 @@ export function ToolCall({
             </div>
           ) : null}
           {tool.state === "ok" && (!tool.output || (tool.preview && tool.preview !== tool.output)) ? (
-            <div className="rounded-lg bg-muted/50 px-2.5 py-2">
+            <div className="rounded-md bg-background/70 px-2.5 py-2">
               <ParsedPreviewView preview={result} labels={labels} />
             </div>
           ) : null}
           {tool.state === "fail" ? (
-            <div className="space-y-1 rounded-lg bg-destructive/10 px-2.5 py-2 text-destructive">
+            <div className="space-y-1 rounded-md bg-destructive/10 px-2.5 py-2 text-destructive">
               {result.kind === "empty" ? (
                 <div>{labels.toolFailed}</div>
               ) : (
@@ -402,8 +399,13 @@ export function ToolCall({
               ) : null}
             </div>
           ) : null}
+          {translated && tool.name ? (
+            <div className="font-mono text-[10.5px] text-muted-foreground/60">
+              {tool.name}
+            </div>
+          ) : null}
         </div>
-      </CollapsibleContent>
-    </Collapsible>
+      </DisclosureRow>
+    </div>
   );
 }

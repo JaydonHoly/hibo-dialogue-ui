@@ -226,6 +226,7 @@ export function hiboTurnToTimeline(turn: TurnEntry): TimelineAssistantEntry {
     kind: "assistant",
     id: turn.turnId,
     createdAt: turn.startedAt,
+    endedAt: turn.endedAt ?? null,
     status: turn.status,
     revision: turn.revision ?? 0,
     blocks,
