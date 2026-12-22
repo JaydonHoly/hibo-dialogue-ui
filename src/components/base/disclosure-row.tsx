@@ -86,7 +86,7 @@ export const DisclosureRow = memo(function DisclosureRow({
     >
       <div
         className={cn(
-          "flex min-w-0 items-center text-muted-foreground transition-[color,padding] duration-200 ease-out hover:text-foreground/80",
+          "flex min-w-0 items-center gap-1.5 text-muted-foreground transition-[color,padding] duration-200 ease-out hover:text-foreground/80",
           rowExpands && "cursor-pointer",
           rowClassName,
         )}
