@@ -26,6 +26,120 @@ function numberOf(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
+function extractJsonString(
+  raw: string,
+  key: string,
+): { value: string; complete: boolean } | undefined {
+  const marker = new RegExp(`"${key}"\\s*:\\s*"`).exec(raw);
+  if (!marker) return undefined;
+  let index = marker.index + marker[0].length;
+  let value = "";
+  while (index < raw.length) {
+    const char = raw[index];
+    if (char === '"') {
+      return { value, complete: true };
+    }
+    if (char === "\\") {
+      const next = raw[index + 1];
+      if (next === undefined) break;
+      switch (next) {
+        case "n":
+          value += "\n";
+          index += 2;
+          break;
+        case "r":
+          value += "\r";
+          index += 2;
+          break;
+        case "t":
+          value += "\t";
+          index += 2;
+          break;
+        case '"':
+          value += '"';
+          index += 2;
+          break;
+        case "\\":
+          value += "\\";
+          index += 2;
+          break;
+        case "/":
+          value += "/";
+          index += 2;
+          break;
+        case "b":
+          value += "\b";
+          index += 2;
+          break;
+        case "f":
+          value += "\f";
+          index += 2;
+          break;
+        case "u": {
+          const hex = raw.slice(index + 2, index + 6);
+          if (/^[0-9a-fA-F]{4}$/.test(hex)) {
+            value += String.fromCharCode(parseInt(hex, 16));
+            index += 6;
+          } else {
+            index = raw.length;
+          }
+          break;
+        }
+        default:
+          value += next;
+          index += 2;
+      }
+      continue;
+    }
+    value += char;
+    index += 1;
+  }
+  return { value, complete: false };
+}
+
+function extractJsonNumber(raw: string, ...keys: string[]): number | undefined {
+  for (const key of keys) {
+    const match = new RegExp(`"${key}"\\s*:\\s*(-?\\d+(?:\\.\\d+)?)`).exec(raw);
+    if (match?.[1]) {
+      const parsed = Number(match[1]);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+  }
+  return undefined;
+}
+
+function extractJsonBoolean(
+  raw: string,
+  key: string,
+): boolean | undefined {
+  const match = new RegExp(`"${key}"\\s*:\\s*(true|false)`).exec(raw);
+  if (!match) return undefined;
+  return match[1] === "true";
+}
+
+function parsePartialRunEnvelope(preview: string): ParsedToolPreview | null {
+  const looksLikeEnvelope =
+    /^\s*\{/.test(preview) &&
+    /"output"\s*:/.test(preview) &&
+    /"(?:exit_code|exitCode|duration_ms|durationMs|status)"/.test(preview);
+  if (!looksLikeEnvelope) return null;
+  const previewField = extractJsonString(preview, "preview");
+  const pathField = extractJsonString(preview, "path");
+  const statusField = extractJsonString(preview, "status");
+  const meta: ToolPreviewMeta = {
+    exitCode: extractJsonNumber(preview, "exit_code", "exitCode"),
+    durationMs: extractJsonNumber(preview, "duration_ms", "durationMs"),
+    status: statusField?.value,
+    truncated:
+      extractJsonBoolean(preview, "truncated") ??
+      (previewField ? !previewField.complete : undefined),
+    bytes: extractJsonNumber(preview, "bytes"),
+    path: pathField?.value,
+  };
+  const text = normalizeText(previewField?.value ?? "");
+  return { kind: "shell", text, meta };
+}
+
 export function parseToolPreview(
   preview: string | null | undefined,
 ): ParsedToolPreview {
@@ -36,6 +150,8 @@ export function parseToolPreview(
   try {
     parsed = JSON.parse(preview);
   } catch {
+    const partial = parsePartialRunEnvelope(preview);
+    if (partial) return partial;
     return { kind: "text", text: normalizeText(preview), meta: {} };
   }
   if (typeof parsed === "string") {

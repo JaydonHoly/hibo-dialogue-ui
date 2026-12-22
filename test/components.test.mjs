@@ -923,6 +923,65 @@ test("tool components render structured previews instead of raw envelopes", asyn
   await view.unmount();
 });
 
+test("truncated tool result envelopes still render as readable terminal output", async () => {
+  const view = mount(null);
+  const truncatedPreview =
+    '{"duration_ms":27,"exit_code":0,"output":{"bytes":565,"path":"C:\\\\Users\\\\bjgr\\\\.hips\\\\data\\\\artifacts\\\\run.log","preview":"驱动器 C 中的卷是 Windows\\r\\n卷的序列号是 8272-CCB7\\r\\n","trunc';
+  const model = sdk.createTimelineModel([
+    {
+      kind: "assistant",
+      id: "a-truncated",
+      status: "completed",
+      blocks: [
+        {
+          kind: "tools",
+          id: "tools-truncated",
+          tools: [
+            {
+              id: "t-dir",
+              name: "shell",
+              status: "ok",
+              args: { command: "dir /a" },
+              preview: truncatedPreview,
+            },
+          ],
+        },
+        { kind: "text", id: "text-final", text: "最终回答" },
+      ],
+    },
+  ]);
+  await view.render(
+    React.createElement(
+      sdk.TimelineProvider,
+      null,
+      React.createElement(sdk.Timeline, { model }),
+    ),
+  );
+  const turnButton = Array.from(view.container.querySelectorAll("button")).find(
+    (button) => button.textContent?.includes("已完成"),
+  );
+  assert.ok(turnButton);
+  await click(turnButton);
+  const groupHeader = view.container.querySelector(
+    '[data-step-process] > div:first-child [data-disclosure-row]',
+  );
+  assert.ok(groupHeader);
+  await click(groupHeader);
+  const shellRow = Array.from(
+    view.container.querySelectorAll(
+      "[data-step-process-body] [data-disclosure-row]",
+    ),
+  ).find((row) => row.textContent?.includes("dir /a"));
+  assert.ok(shellRow);
+  await click(shellRow);
+  const text = view.container.textContent ?? "";
+  assert.match(text, /驱动器 C 中的卷是 Windows/);
+  assert.match(text, /卷的序列号是 8272-CCB7/);
+  assert.match(text, /27 ms/);
+  assert.doesNotMatch(text, /"duration_ms"|"exit_code"/);
+  await view.unmount();
+});
+
 test("legacy components use localized labels", async () => {
   const view = mount(null);
   await view.render(
