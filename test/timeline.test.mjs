@@ -98,6 +98,51 @@ test("hibo adapter updates a timeline store on flush and resets cleanly", () => 
   adapter.dispose();
 });
 
+test("hibo adapter preserves unchanged entry references and restores cached models", () => {
+  const store = createTimelineStore([], { batching: false });
+  const adapter = createHiboAdapter({ store });
+  const firstEvents = [
+    event("message.accepted", { message_id: "m1", text: "hi" }),
+    event("turn.started", { trigger_message_id: "m1" }, { turnId: "t1" }),
+    event("model.delta", { turn_id: "t1", step: 0, attempt: 1, text: "one" }, { turnId: "t1" }),
+    event("turn.ended", { turn_id: "t1", status: "completed" }, { turnId: "t1" }),
+  ];
+  adapter.pushMany(firstEvents);
+  adapter.flush();
+  const firstEntries = store.getSnapshot().model.entries;
+  assert.equal(firstEntries.length, 2);
+
+  const secondEvents = [
+    event("message.accepted", { message_id: "m2", text: "again" }),
+    event("turn.started", { trigger_message_id: "m2" }, { turnId: "t2" }),
+    event("model.delta", { turn_id: "t2", step: 0, attempt: 1, text: "two" }, { turnId: "t2" }),
+  ];
+  adapter.pushMany(secondEvents);
+  adapter.flush();
+  const secondEntries = store.getSnapshot().model.entries;
+  assert.equal(secondEntries.length, 4);
+  assert.equal(secondEntries[0], firstEntries[0]);
+  assert.equal(secondEntries[1], firstEntries[1]);
+  assert.notEqual(secondEntries[3], firstEntries[1]);
+
+  const allEvents = [...firstEvents, ...secondEvents];
+  adapter.restore(allEvents, store.getSnapshot().model);
+  const restored = store.getSnapshot().model.entries;
+  assert.equal(restored.length, 4);
+  assert.equal(restored[0], secondEntries[0]);
+  assert.equal(restored[3], secondEntries[3]);
+
+  adapter.push(
+    event("model.delta", { turn_id: "t2", step: 0, attempt: 1, text: "!" }, { turnId: "t2" }),
+  );
+  adapter.flush();
+  const afterDelta = store.getSnapshot().model.entries;
+  assert.equal(afterDelta[0], restored[0]);
+  assert.equal(afterDelta[2], restored[2]);
+  assert.notEqual(afterDelta[3], restored[3]);
+  adapter.dispose();
+});
+
 test("timeline store batches notifications, tracks revisions, and updates entries", () => {
   const store = createTimelineStore([], { batching: false });
   let calls = 0;

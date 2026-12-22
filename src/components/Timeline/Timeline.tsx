@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -33,10 +33,12 @@ import {
   TimelineConfigContext,
   useTimelineConfig,
   useTimelineFileBrowser,
+  type TimelineConfig,
   type TimelineProcessBlock,
   type TimelineRenderContext,
   type TimelineSlots,
 } from "./context.tsx";
+import type { TimelineLabels } from "../../core/labels.ts";
 
 function formatElapsed(milliseconds: number): string {
   const total = Math.max(0, Math.floor(milliseconds / 1000));
@@ -525,6 +527,23 @@ function renderEntry(entry: TimelineEntry, context: TimelineRenderContext) {
   return <DefaultSystemEntry entry={entry} context={context} />;
 }
 
+const TimelineEntryRow = memo(function TimelineEntryRow({
+  entry,
+  config,
+  labels,
+}: {
+  entry: TimelineEntry;
+  config: TimelineConfig;
+  labels: TimelineLabels;
+}) {
+  const context: TimelineRenderContext = { entry, labels, config };
+  return (
+    <div data-entry-kind={entry.kind}>
+      {renderEntry(entry, context)}
+    </div>
+  );
+});
+
 export interface TimelineProps {
   model: TimelineModel;
   loading?: boolean;
@@ -607,18 +626,14 @@ export function Timeline({
             )}
           </div>
         ) : null}
-        {model.entries.map((entry) => {
-          const context: TimelineRenderContext = {
-            entry,
-            labels: config.labels,
-            config,
-          };
-          return (
-            <div key={`${entry.kind}-${entry.id}`} data-entry-kind={entry.kind}>
-              {renderEntry(entry, context)}
-            </div>
-          );
-        })}
+        {model.entries.map((entry) => (
+          <TimelineEntryRow
+            key={`${entry.kind}-${entry.id}`}
+            entry={entry}
+            config={config}
+            labels={config.labels}
+          />
+        ))}
       </div>
     </TimelineConfigContext.Provider>
   );

@@ -5,6 +5,7 @@ import {
   type ToolEntry,
   type Transcript,
   type TurnEntry,
+  type UserEntry,
 } from "./transcript.ts";
 
 export interface TimelineAttachment {
@@ -147,42 +148,43 @@ function toolStatus(tool: ToolEntry): TimelineTool["status"] {
   return tool.ok === false || tool.state === "fail" ? "error" : "ok";
 }
 
+export function hiboUserToTimeline(entry: UserEntry): TimelineUserEntry {
+  const attachments: TimelineAttachment[] = [];
+  entry.attachments.forEach((item, index) => {
+    const view = attachmentView(item);
+    if (!view) return;
+    const record =
+      item && typeof item === "object"
+        ? (item as Record<string, unknown>)
+        : null;
+    attachments.push({
+      id: `att-${entry.messageId}-${index}`,
+      name: view.name,
+      artifact: view.artifact,
+      preview: view.preview,
+      kind: view.kind,
+      extension: view.extension,
+      mediaType:
+        typeof record?.media_type === "string" ? record.media_type : undefined,
+      size: typeof record?.size === "number" ? record.size : undefined,
+    });
+  });
+  return {
+    kind: "user",
+    id: entry.messageId,
+    text: entry.text,
+    createdAt: entry.ts,
+    attachments,
+    revision: 0,
+  };
+}
+
 export function hiboTranscriptToTimeline(transcript: Transcript): TimelineModel {
-  const entries: TimelineEntry[] = [];
-  for (const entry of transcript.entries) {
-    if (entry.kind === "user") {
-      const attachments: TimelineAttachment[] = [];
-      entry.attachments.forEach((item, index) => {
-        const view = attachmentView(item);
-        if (!view) return;
-        const record =
-          item && typeof item === "object"
-            ? (item as Record<string, unknown>)
-            : null;
-        attachments.push({
-          id: `att-${entry.messageId}-${index}`,
-          name: view.name,
-          artifact: view.artifact,
-          preview: view.preview,
-          kind: view.kind,
-          extension: view.extension,
-          mediaType:
-            typeof record?.media_type === "string" ? record.media_type : undefined,
-          size: typeof record?.size === "number" ? record.size : undefined,
-        });
-      });
-      entries.push({
-        kind: "user",
-        id: entry.messageId,
-        text: entry.text,
-        createdAt: entry.ts,
-        attachments,
-        revision: 0,
-      });
-      continue;
-    }
-    entries.push(hiboTurnToTimeline(entry));
-  }
+  const entries: TimelineEntry[] = transcript.entries.map((entry) =>
+    entry.kind === "user"
+      ? hiboUserToTimeline(entry)
+      : hiboTurnToTimeline(entry),
+  );
   return { entries, revision: 0 };
 }
 

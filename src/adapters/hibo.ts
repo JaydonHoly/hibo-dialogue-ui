@@ -4,9 +4,12 @@ import {
   clearStreamingState,
   createTranscript,
   type Transcript,
+  type TranscriptEntry,
 } from "../core/transcript.ts";
 import {
-  hiboTranscriptToTimeline,
+  hiboUserToTimeline,
+  hiboTurnToTimeline,
+  type TimelineEntry,
   type TimelineModel,
 } from "../core/timeline.ts";
 import {
@@ -30,8 +33,33 @@ export interface HiboAdapter extends TimelineAdapter<TurnEvent> {
   flush(): void;
   reset(): void;
   clearStreaming(): void;
+  /** Rebuild internal state from cached events while reusing a rendered model. */
+  restore(events: TurnEvent[], model: TimelineModel): void;
   snapshot(): TimelineModel;
   dispose(): void;
+}
+
+function entryKey(entry: TimelineEntry): string {
+  return `${entry.kind}:${entry.id}`;
+}
+
+function eventIds(event: TurnEvent): string[] {
+  const ids: string[] = [];
+  const data = event.data ?? {};
+  if (typeof event.turn_id === "string" && event.turn_id) {
+    ids.push(event.turn_id);
+  }
+  if (typeof data.turn_id === "string" && data.turn_id) {
+    ids.push(data.turn_id);
+  }
+  if (typeof data.message_id === "string" && data.message_id) {
+    ids.push(data.message_id);
+  }
+  const maybeMessageId = (event as TurnEvent & { message_id?: unknown }).message_id;
+  if (typeof maybeMessageId === "string" && maybeMessageId) {
+    ids.push(maybeMessageId);
+  }
+  return ids;
 }
 
 export function createHiboAdapter(options: HiboAdapterOptions = {}): HiboAdapter {
@@ -43,6 +71,7 @@ export function createHiboAdapter(options: HiboAdapterOptions = {}): HiboAdapter
     createTimelineStore([], {
       batching: options.batching ?? { frame: true, maxDelayMs: 50 },
     });
+  const entryCache = new Map<string, TimelineEntry>();
   const queue: TurnEvent[] = [];
   let timer: ReturnType<typeof setTimeout> | null = null;
   let frame: number | null = null;
@@ -61,18 +90,70 @@ export function createHiboAdapter(options: HiboAdapterOptions = {}): HiboAdapter
     scheduled = false;
   }
 
-  function buildModel(): TimelineModel {
-    return deliverables.attach(hiboTranscriptToTimeline(transcript));
+  function materializeEntry(
+    entry: TranscriptEntry,
+    dirtyIds: ReadonlySet<string>,
+    dirtyAll: boolean,
+  ): TimelineEntry {
+    const id = entry.kind === "user" ? entry.messageId : entry.turnId;
+    const key = `${entry.kind}:${id}`;
+    if (!dirtyAll && !dirtyIds.has(id)) {
+      const cached = entryCache.get(key);
+      if (cached) return cached;
+    }
+    let next: TimelineEntry;
+    if (entry.kind === "user") {
+      next = hiboUserToTimeline(entry);
+    } else {
+      const turn = hiboTurnToTimeline(entry);
+      const items = deliverables.itemsFor(entry.turnId);
+      next =
+        items && items.length > 0
+          ? {
+              ...turn,
+              blocks: [
+                ...turn.blocks,
+                {
+                  kind: "deliverables",
+                  id: `${entry.turnId}:deliverables`,
+                  items,
+                },
+              ],
+            }
+          : turn;
+    }
+    entryCache.set(key, next);
+    return next;
+  }
+
+  function materializeAll(dirtyIds: ReadonlySet<string>, dirtyAll: boolean): TimelineEntry[] {
+    const entries = transcript.entries.map((entry) =>
+      materializeEntry(entry, dirtyIds, dirtyAll),
+    );
+    if (entryCache.size > entries.length) {
+      const liveKeys = new Set(entries.map(entryKey));
+      for (const key of entryCache.keys()) {
+        if (!liveKeys.has(key)) entryCache.delete(key);
+      }
+    }
+    return entries;
   }
 
   function applyQueue() {
     if (queue.length === 0) return;
     const events = queue.splice(0, queue.length);
+    const dirtyIds = new Set<string>();
+    let dirtyAll = false;
     for (const event of events) {
       applyTranscriptEvent(transcript, event);
-      deliverables.push(event);
+      const changedTurn = deliverables.push(event);
+      if (changedTurn) dirtyIds.add(changedTurn);
+      const ids = eventIds(event);
+      if (ids.length === 0) dirtyAll = true;
+      else for (const id of ids) dirtyIds.add(id);
     }
-    store.setEntries(buildModel().entries);
+    const entries = materializeAll(dirtyIds, dirtyAll);
+    store.setEntries(entries);
     options.onFlush?.();
   }
 
@@ -120,18 +201,38 @@ export function createHiboAdapter(options: HiboAdapterOptions = {}): HiboAdapter
       queue.length = 0;
       transcript.entries = [];
       deliverables.clear();
+      entryCache.clear();
       store.setEntries([]);
       store.flush();
       options.onFlush?.();
     },
     clearStreaming() {
       clearStreamingState(transcript);
-      store.setEntries(buildModel().entries);
+      entryCache.clear();
+      const entries = materializeAll(new Set(), true);
+      store.setEntries(entries);
       store.flush();
+    },
+    restore(events, model) {
+      cancelScheduled();
+      queue.length = 0;
+      transcript.entries = [];
+      deliverables.clear();
+      entryCache.clear();
+      for (const event of events) {
+        applyTranscriptEvent(transcript, event);
+        deliverables.push(event);
+      }
+      for (const entry of model.entries) {
+        entryCache.set(entryKey(entry), entry);
+      }
+      store.setEntries(model.entries);
+      store.flush();
+      options.onFlush?.();
     },
     snapshot() {
       applyQueue();
-      return buildModel();
+      return store.getSnapshot().model;
     },
     dispose() {
       disposed = true;

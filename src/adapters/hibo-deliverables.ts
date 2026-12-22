@@ -136,7 +136,9 @@ function parseResultPreview(preview: unknown): { bytes?: number; path?: string }
 }
 
 export interface HiboDeliverableTracker {
-  push(event: TurnEvent): void;
+  /** Tracks one event; returns the assistant turn id whose deliverables changed. */
+  push(event: TurnEvent): string | null;
+  itemsFor(turnId: string): TimelineDeliverable[] | undefined;
   attach(model: TimelineModel): TimelineModel;
   clear(): void;
 }
@@ -149,17 +151,18 @@ export function createHiboDeliverableTracker(): HiboDeliverableTracker {
   const byTurn = new Map<string, Map<string, TimelineDeliverable>>();
   const calls = new Map<string, PendingFileCall>();
 
-  function removePath(turnId: string, path: string): void {
+  function removePath(turnId: string, path: string): boolean {
     const turn = byTurn.get(turnId);
-    if (!turn) return;
-    turn.delete(pathKey(path));
+    if (!turn) return false;
+    return turn.delete(pathKey(path));
   }
 
-  function removeToken(turnId: string, token: string): void {
+  function removeToken(turnId: string, token: string): boolean {
     const turn = byTurn.get(turnId);
-    if (!turn) return;
+    if (!turn) return false;
     const tokenKey = pathKey(token);
     const tokenName = basenameOf(token).toLowerCase();
+    let changed = false;
     for (const [key, item] of turn) {
       if (
         key === tokenKey ||
@@ -167,16 +170,18 @@ export function createHiboDeliverableTracker(): HiboDeliverableTracker {
         item.name.toLowerCase() === tokenName
       ) {
         turn.delete(key);
+        changed = true;
       }
     }
+    return changed;
   }
 
   function addDeliverable(
     call: PendingFileCall,
     change: "created" | "modified",
     preview: unknown,
-  ): void {
-    if (!call.turnId || !call.path) return;
+  ): boolean {
+    if (!call.turnId || !call.path) return false;
     const result = parseResultPreview(preview);
     const path = result.path ?? call.path;
     const key = pathKey(path);
@@ -189,12 +194,23 @@ export function createHiboDeliverableTracker(): HiboDeliverableTracker {
     const extension =
       path.includes(".") ? path.slice(path.lastIndexOf(".")).toLowerCase() : "";
     if (existing) {
-      existing.path = path;
-      existing.name = basenameOf(path);
-      existing.size = result.bytes ?? existing.size;
-      existing.mediaType =
+      const nextName = basenameOf(path);
+      const nextSize = result.bytes ?? existing.size;
+      const nextMediaType =
         EXTENSION_MEDIA_TYPES[extension] ?? existing.mediaType;
-      return;
+      if (
+        existing.path === path &&
+        existing.name === nextName &&
+        existing.size === nextSize &&
+        existing.mediaType === nextMediaType
+      ) {
+        return false;
+      }
+      existing.path = path;
+      existing.name = nextName;
+      existing.size = nextSize;
+      existing.mediaType = nextMediaType;
+      return true;
     }
     turn.set(key, {
       id: `file:${call.turnId}:${key}`,
@@ -204,6 +220,7 @@ export function createHiboDeliverableTracker(): HiboDeliverableTracker {
       mediaType: EXTENSION_MEDIA_TYPES[extension],
       size: result.bytes,
     });
+    return true;
   }
 
   return {
@@ -213,7 +230,7 @@ export function createHiboDeliverableTracker(): HiboDeliverableTracker {
       if (type === "tool.call") {
         const callId = typeof data.call_id === "string" ? data.call_id : null;
         const name = typeof data.name === "string" ? data.name.toLowerCase() : null;
-        if (!callId || !name) return;
+        if (!callId || !name) return null;
         const pending: PendingFileCall = {
           turnId: turnIdOf(event) ?? "",
           name,
@@ -234,25 +251,37 @@ export function createHiboDeliverableTracker(): HiboDeliverableTracker {
           }
         }
         calls.set(callId, pending);
-        return;
+        return null;
       }
-      if (type !== "tool.result") return;
+      if (type !== "tool.result") return null;
       const callId = typeof data.call_id === "string" ? data.call_id : null;
-      if (!callId) return;
+      if (!callId) return null;
       const call = calls.get(callId);
-      if (!call) return;
+      if (!call) return null;
       calls.delete(callId);
       const ok =
         data.ok !== false &&
         !(typeof data.code === "string" && data.code.length > 0);
-      if (!ok || !call.turnId) return;
+      if (!ok || !call.turnId) return null;
+      let changed = false;
       if (call.path && call.change) {
-        if (call.change === "deleted") removePath(call.turnId, call.path);
-        else addDeliverable(call, call.change, data.preview);
+        if (call.change === "deleted") {
+          changed = removePath(call.turnId, call.path) || changed;
+        } else {
+          changed = addDeliverable(call, call.change, data.preview) || changed;
+        }
       }
       if (call.deleteTokens) {
-        for (const token of call.deleteTokens) removeToken(call.turnId, token);
+        for (const token of call.deleteTokens) {
+          changed = removeToken(call.turnId, token) || changed;
+        }
       }
+      return changed ? call.turnId : null;
+    },
+    itemsFor(turnId) {
+      const files = byTurn.get(turnId);
+      if (!files || files.size === 0) return undefined;
+      return [...files.values()];
     },
     attach(model) {
       if (byTurn.size === 0) return model;
