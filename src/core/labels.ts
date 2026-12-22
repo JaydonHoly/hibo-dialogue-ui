@@ -19,6 +19,7 @@ export interface TimelineLabels {
   copy: string;
   copied: string;
   copyReply: string;
+  copyMessage: string;
   runningElapsed: string;
   emptyTitle: string;
   emptyDescription: string;
@@ -169,6 +170,7 @@ const zhCN: TimelineLabels = {
   copy: "复制",
   copied: "已复制",
   copyReply: "复制回复",
+  copyMessage: "复制内容",
   runningElapsed: "执行中",
   emptyTitle: "开始一段新对话",
   emptyDescription: "发送消息开始与 Agent 对话",
@@ -322,6 +324,7 @@ const en: TimelineLabels = {
   copy: "Copy",
   copied: "Copied",
   copyReply: "Copy reply",
+  copyMessage: "Copy content",
   runningElapsed: "Running",
   emptyTitle: "Start a conversation",
   emptyDescription: "Send a message to start chatting with the agent",

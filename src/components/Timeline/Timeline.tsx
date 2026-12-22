@@ -434,6 +434,44 @@ function DefaultAssistantEntry({
   );
 }
 
+function TimelineUserCopyAction({
+  text,
+  context,
+}: {
+  text: string;
+  context: TimelineRenderContext;
+}) {
+  const { labels } = context;
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Clipboard may be unavailable outside secure contexts.
+    }
+  }
+  return (
+    <div className="flex justify-end">
+      <MessageActions className="opacity-45 transition-opacity duration-150 hover:opacity-100 group-hover:opacity-100 focus-within:opacity-100">
+        <MessageAction
+          label={copied ? labels.copied : labels.copy}
+          onClick={() => void copy()}
+          tooltip={copied ? labels.copied : labels.copyMessage}
+        >
+          {copied ? (
+            <CheckIcon className="size-3.5" />
+          ) : (
+            <CopyIcon className="size-3.5" />
+          )}
+        </MessageAction>
+      </MessageActions>
+    </div>
+  );
+}
+
 function DefaultUserEntry({
   entry,
   context,
@@ -456,7 +494,13 @@ function DefaultUserEntry({
     })),
   };
   return (
-    <div className={cn(config.classNames.entry, config.classNames.userEntry)}>
+    <div
+      className={cn(
+        "group flex flex-col items-end gap-1",
+        config.classNames.entry,
+        config.classNames.userEntry,
+      )}
+    >
       <UserMessage
         entry={legacyEntry}
         loadAttachment={
@@ -472,7 +516,12 @@ function DefaultUserEntry({
             : undefined
         }
       />
-      {config.slots.userActions?.(entry)}
+      <div className="flex items-center gap-1">
+        {config.slots.userActions?.(entry)}
+        {entry.text ? (
+          <TimelineUserCopyAction text={entry.text} context={context} />
+        ) : null}
+      </div>
     </div>
   );
 }
