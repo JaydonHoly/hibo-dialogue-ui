@@ -13,8 +13,11 @@ import {
   type TimelineRenderContext,
 } from "./context.tsx";
 
-const iconButtonClass =
-  "grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground/65 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const defaultOpenButtonClass =
+  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border/70 bg-background px-2.5 text-[12px] font-medium text-foreground/80 shadow-[0_1px_1px_rgba(15,17,21,0.03)] transition-colors hover:border-border hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+const menuButtonClass =
+  "grid h-8 w-7 shrink-0 place-items-center rounded-lg border border-border/70 bg-background text-muted-foreground/75 shadow-[0_1px_1px_rgba(15,17,21,0.03)] transition-colors hover:border-border hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function DefaultAppOpenButton({
   item,
@@ -45,7 +48,7 @@ function DefaultAppOpenButton({
 
   return (
     <button
-      className={iconButtonClass}
+      className={defaultOpenButtonClass}
       type="button"
       aria-label={labels.openDeliverableWithDefaultApp(item.name)}
       title={labels.openWithDefaultApp}
@@ -57,14 +60,15 @@ function DefaultAppOpenButton({
     >
       {iconUrl ? (
         <img
-          className="size-4 object-contain"
+          className="size-[18px] shrink-0 object-contain"
           src={iconUrl}
           alt=""
           draggable={false}
         />
       ) : (
-        <AppWindowIcon className="size-3.5" />
+        <AppWindowIcon className="size-4 shrink-0" />
       )}
+      <span>{labels.openWithDefaultAppShort}</span>
     </button>
   );
 }
@@ -130,11 +134,11 @@ export function DeliverablesBlock({
         const menuOpen = openMenuId === item.id;
         return (
           <div
-            className="group/deliverable relative flex min-w-0 items-stretch rounded-lg border border-border/50 bg-background transition-colors hover:border-border hover:bg-muted/20"
+            className="group/deliverable relative flex min-w-0 items-stretch overflow-hidden rounded-xl border border-border/70 bg-background shadow-[0_1px_2px_rgba(15,17,21,0.04)] transition-colors hover:border-border hover:bg-muted/15"
             key={item.id}
           >
             <button
-              className="flex min-w-0 flex-1 items-center gap-2 rounded-l-lg px-2 py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="flex min-w-0 flex-1 items-center gap-2.5 rounded-l-xl px-2.5 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               type="button"
               title={item.path || item.name}
               aria-label={labels.openDeliverable(item.name)}
@@ -147,7 +151,7 @@ export function DeliverablesBlock({
                 })();
               }}
             >
-              <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-md border border-border/50 bg-muted/35">
+              <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-lg border border-border/60 bg-muted/40">
                 {isImage && item.preview ? (
                   <img
                     className="size-full object-cover"
@@ -156,21 +160,21 @@ export function DeliverablesBlock({
                     loading="lazy"
                   />
                 ) : Icon ? (
-                  <Icon className={cn("size-4", visual?.tone)} />
+                  <Icon className={cn("size-[18px]", visual?.tone)} />
                 ) : null}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
-                  <span className="truncate text-[12px] text-foreground/90">
+                  <span className="truncate text-[13px] font-medium leading-5 text-foreground">
                     {item.name}
                   </span>
                   {item.change ? (
                     <span
                       className={cn(
-                        "shrink-0 rounded px-1 py-px text-[9px] font-medium",
+                        "shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium leading-none",
                         item.change === "created"
-                          ? "bg-emerald-500/12 text-emerald-700"
-                          : "bg-amber-500/12 text-amber-700",
+                          ? "bg-emerald-500/15 text-emerald-700"
+                          : "bg-amber-500/15 text-amber-700",
                       )}
                     >
                       {item.change === "created"
@@ -180,7 +184,7 @@ export function DeliverablesBlock({
                   ) : null}
                 </span>
                 {item.path ? (
-                  <span className="block truncate text-[10.5px] text-muted-foreground/65">
+                  <span className="mt-0.5 block truncate text-[11px] leading-4 text-muted-foreground/80">
                     {item.path}
                   </span>
                 ) : null}
@@ -189,7 +193,7 @@ export function DeliverablesBlock({
 
             {hasDefaultOpen || hasMenu ? (
               <div
-                className="flex shrink-0 items-center gap-0.5 border-l border-border/40 pl-0.5 pr-1"
+                className="flex shrink-0 items-center gap-1 border-l border-border/60 bg-muted/15 px-1.5 py-1.5"
                 ref={menuOpen ? menuContainerRef : undefined}
               >
                 {hasDefaultOpen ? (
@@ -199,8 +203,8 @@ export function DeliverablesBlock({
                   <div className="relative">
                     <button
                       className={cn(
-                        "grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground/55 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        menuOpen && "bg-muted text-foreground",
+                        menuButtonClass,
+                        menuOpen && "border-border bg-muted text-foreground",
                       )}
                       type="button"
                       aria-label={labels.moreDeliverableActions(item.name)}
@@ -215,20 +219,20 @@ export function DeliverablesBlock({
                     >
                       <ChevronDownIcon
                         className={cn(
-                          "size-3 transition-transform",
+                          "size-3.5 transition-transform duration-200 ease-out",
                           menuOpen && "rotate-180",
                         )}
                       />
                     </button>
                     {menuOpen ? (
                       <div
-                        className="absolute bottom-full right-0 z-30 mb-1 min-w-[184px] rounded-lg border border-border/70 bg-popover p-1 text-popover-foreground shadow-lg shadow-black/5"
+                        className="absolute bottom-full right-0 z-30 mb-1 min-w-[192px] rounded-xl border border-border/80 bg-popover p-1 text-popover-foreground shadow-lg shadow-black/10"
                         role="menu"
                         aria-label={labels.moreDeliverableActions(item.name)}
                       >
                         {alternateActions.map((action) => (
                           <button
-                            className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[11.5px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12px] text-foreground/80 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             key={action.id}
                             type="button"
                             role="menuitem"
@@ -252,7 +256,7 @@ export function DeliverablesBlock({
                         ) : null}
                         {hasDownload ? (
                           <button
-                            className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[11.5px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12px] text-foreground/80 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             type="button"
                             role="menuitem"
                             aria-label={labels.downloadDeliverable(item.name)}
