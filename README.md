@@ -9,7 +9,7 @@
 - **Headless 状态**：`createTimelineStore` 提供订阅、版本、细粒度 entry 更新与按帧合批；`useTimelineStore / useTimelineModel / useTimelineEntry` hooks
 - **可扩展渲染**：`TimelineProvider` 支持自定义工具渲染器、block/entry 渲染器、组件覆盖、槽位、classNames、标签与中英文 locale
 - **通用容器**：`Timeline`（列表）与 `TimelineChat`（头部 + 滚动 + 空态/加载 + Banner + Composer 组合）
-- **实时过程折叠行**：以“正在分析需求 / 已读取 / 正在加载技能 / 已运行 + 冒号 + 最新执行详情”的自然语言单行结构展示，详情自动跟随最新输出（不截断末尾）；折叠内只包含思考与工具；模型正文是正常回复，会结束当前折叠，后续思考/工具再开启新折叠；展开后历史项带 `已思考` 标签并收进紧凑分组面板，工具项复用内置 `ShellTool / ToolCall` 组件展示输出
+- **分层过程折叠**：Turn 级“已完成，用时 X”折叠 + 过程组折叠 + 思考/工具独立行折叠；运行标题使用“正在运行命令 · 详情”，完成后组合为自然完成语；组内容限高滚动、渐隐并自动跟随最新输出；支持 `compact / standard / detailed / verbose` 展示模式
 - **交付物 Block**：`DeliverablesBlock` 两列卡片布局，支持新增/修改标记、缩略图、浏览器预览、默认本机应用打开、下拉工具切换与下载；`createHiboAdapter` 自动从 `write_file / edit_file / delete_file` 等工具事件提取交付物
 - **内嵌浏览器查看区**：`DeliverableBrowser` 提供标签页、导航栏、只读地址栏、刷新/新窗口/关闭与 iframe 渲染；打开时与时间轴左右分屏（窄屏单栏），交付物卡片与 Markdown 交付物链接（`preview://` / 相对路径）都可点击打开，支持多标签、外链默认新窗口、sandbox 隔离
 - **Composer**：模型与思考深度配置、缩略图附件（查看/删除/上传状态）、10 行自动高度、发送/停止/插话、`@` 上下文与 `/` 工具选择、异步搜索 source、结构化 mentions 与 `onSendPayload`
