@@ -597,7 +597,7 @@ export function Composer({
         <textarea
           ref={textareaRef}
           rows={1}
-          className="block min-h-6 max-h-[244px] w-full resize-none overflow-y-auto bg-transparent px-1.5 py-0.5 text-[14px] leading-6 tracking-[0.003em] text-foreground outline-none placeholder:font-light placeholder:text-muted-foreground/65 disabled:cursor-not-allowed"
+          className="block min-h-6 max-h-[244px] w-full resize-none overflow-y-auto bg-transparent px-1.5 py-0.5 text-[14px] leading-6 text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground/60 disabled:cursor-not-allowed"
           placeholder={placeholderText}
           aria-label="消息输入框"
           value={value}

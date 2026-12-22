@@ -160,7 +160,7 @@ function renderAssistantBlock(
     return (
       <div
         className={cn(
-          "text-[14px] font-normal leading-[1.65] tracking-[0.003em]",
+          "text-[14px] font-normal leading-[1.65]",
           config.classNames.text,
         )}
       >
