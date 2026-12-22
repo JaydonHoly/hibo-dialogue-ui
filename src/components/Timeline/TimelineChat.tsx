@@ -115,8 +115,8 @@ function TimelineChatView({
           <button
             type="button"
             className={cn(
-              "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border/65 bg-background px-2.5 text-[12px] font-medium text-foreground/75 shadow-[0_1px_1px_rgba(15,17,21,0.03)] transition-colors hover:border-border hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              fileBrowser.open && "border-border bg-muted text-foreground",
+              "grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              fileBrowser.open && "bg-muted text-foreground",
             )}
             aria-label={
               fileBrowser.open
@@ -139,11 +139,6 @@ function TimelineChatView({
             ) : (
               <PanelRightOpenIcon className="size-4" />
             )}
-            <span>
-              {fileBrowser.open
-                ? config.labels.closeDetailView
-                : config.labels.openDetailView}
-            </span>
           </button>
         ) : null}
       </div>
