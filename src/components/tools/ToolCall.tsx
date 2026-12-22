@@ -12,7 +12,13 @@ import {
 } from "@/components/Timeline/activity.ts";
 import { cn } from "@/lib/utils";
 import { ChevronRightIcon, WrenchIcon } from "lucide-react";
+import type { TimelineLabels } from "../../core/labels.ts";
 import type { ToolEntry } from "../../core/transcript.ts";
+import {
+  formatBytes,
+  parseToolPreview,
+  type ParsedToolPreview,
+} from "./tool-preview.ts";
 import { ToolStatus } from "./ToolStatus.tsx";
 
 const TOOL_TITLES: Record<string, string> = {
@@ -179,25 +185,71 @@ function ValueView({ value, depth = 0 }: { value: unknown; depth?: number }): Re
   return <span className="text-foreground">{String(value)}</span>;
 }
 
-type PreviewResult =
-  | { kind: "empty" }
-  | { kind: "text"; text: string }
-  | { kind: "value"; value: unknown };
-
-function parsePreview(preview: string | null): PreviewResult {
-  if (!preview || !preview.trim()) return { kind: "empty" };
-  const trimmed = preview.trim();
-  if (
-    (trimmed.startsWith("{") && trimmed.endsWith("}")) ||
-    (trimmed.startsWith("[") && trimmed.endsWith("]"))
-  ) {
-    try {
-      return { kind: "value", value: JSON.parse(trimmed) };
-    } catch {
-      // Not JSON — render as plain text below.
+function ParsedPreviewView({
+  preview,
+  labels,
+  failed = false,
+}: {
+  preview: ParsedToolPreview;
+  labels: TimelineLabels;
+  failed?: boolean;
+}) {
+  if (preview.kind === "empty") {
+    return <span className="text-muted-foreground/70">{labels.noOutput}</span>;
+  }
+  if (preview.kind === "shell" || preview.kind === "text") {
+    const { exitCode, durationMs, truncated } = preview.meta;
+    return (
+      <div className="space-y-1.5">
+        {preview.text ? (
+          <pre
+            className={cn(
+              "max-h-72 overflow-auto whitespace-pre-wrap break-words font-mono text-[11.5px] leading-relaxed",
+              failed ? "text-destructive/90" : "text-muted-foreground",
+            )}
+          >
+            {preview.text}
+          </pre>
+        ) : (
+          <span className="text-muted-foreground/70">{labels.noOutput}</span>
+        )}
+        {exitCode !== undefined || durationMs !== undefined || truncated ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] leading-4 text-muted-foreground/60">
+            {exitCode !== undefined ? (
+              <span className={cn(exitCode !== 0 && "font-medium text-destructive/80")}>
+                {labels.toolExitCode(exitCode)}
+              </span>
+            ) : null}
+            {durationMs !== undefined ? (
+              <span>{labels.toolDuration(durationMs)}</span>
+            ) : null}
+            {truncated ? <span>{labels.toolTruncated}</span> : null}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+  const value = preview.value;
+  if (isPlainObject(value)) {
+    const keys = Object.keys(value);
+    if (
+      keys.length > 0 &&
+      keys.every((key) => key === "bytes" || key === "path") &&
+      typeof value.path === "string"
+    ) {
+      return (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted-foreground">
+          {typeof value.bytes === "number" ? (
+            <span className="rounded bg-background/70 px-1.5 py-0.5 font-medium text-foreground/75">
+              {formatBytes(value.bytes)}
+            </span>
+          ) : null}
+          <span className="break-all font-mono text-[11px]">{value.path}</span>
+        </div>
+      );
     }
   }
-  return { kind: "text", text: preview };
+  return <ValueView value={value} />;
 }
 
 export function ToolCall({
@@ -219,7 +271,7 @@ export function ToolCall({
   const argEntries = isPlainObject(args) ? Object.entries(args) : [];
   const hasArgs =
     argEntries.length > 0 || (args !== null && args !== undefined && !isPlainObject(args));
-  const result = parsePreview(tool.preview);
+  const result = parseToolPreview(tool.preview);
 
   return (
     <Collapsible
@@ -332,26 +384,16 @@ export function ToolCall({
             </div>
           ) : null}
           {tool.state === "ok" && (!tool.output || (tool.preview && tool.preview !== tool.output)) ? (
-            <div className="rounded-md bg-muted/50 px-2.5 py-2">
-              {result.kind === "empty" ? (
-                <span className="text-muted-foreground/70">{labels.noOutput}</span>
-              ) : result.kind === "value" ? (
-                <ValueView value={result.value} />
-              ) : (
-                <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-[11.5px] leading-relaxed text-muted-foreground">
-                  {result.text}
-                </pre>
-              )}
+            <div className="rounded-lg bg-muted/50 px-2.5 py-2">
+              <ParsedPreviewView preview={result} labels={labels} />
             </div>
           ) : null}
           {tool.state === "fail" ? (
-            <div className="space-y-1 rounded-md bg-destructive/10 px-2.5 py-2 text-destructive">
+            <div className="space-y-1 rounded-lg bg-destructive/10 px-2.5 py-2 text-destructive">
               {result.kind === "empty" ? (
                 <div>{labels.toolFailed}</div>
-              ) : result.kind === "value" ? (
-                <ValueView value={result.value} />
               ) : (
-                <div className="whitespace-pre-wrap break-words">{result.text}</div>
+                <ParsedPreviewView preview={result} labels={labels} failed />
               )}
               {tool.code ? (
                 <code className="inline-block rounded bg-destructive/10 px-1 py-0.5 font-mono text-[10px]">

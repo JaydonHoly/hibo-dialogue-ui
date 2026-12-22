@@ -779,6 +779,79 @@ test("expanded process history labels thought, model output and tool items", asy
   await view.unmount();
 });
 
+test("tool components render structured previews instead of raw envelopes", async () => {
+  const view = mount(null);
+  const model = sdk.createTimelineModel([
+    {
+      kind: "assistant",
+      id: "a-preview",
+      status: "completed",
+      blocks: [
+        {
+          kind: "tools",
+          id: "tools-preview",
+          tools: [
+            {
+              id: "t-shell",
+              name: "shell",
+              status: "ok",
+              args: { command: "ls -la" },
+              preview: JSON.stringify({
+                duration_ms: 19,
+                exit_code: 1,
+                output: {
+                  bytes: 61,
+                  path: "C:\\Users\\bjgr\\.hips\\data\\artifacts\\run.log",
+                  preview: "命令未找到\r\n",
+                  truncated: false,
+                },
+                status: "exited",
+              }),
+            },
+            {
+              id: "t-write",
+              name: "write_file",
+              status: "ok",
+              args: { path: "reports/report.md" },
+              preview: JSON.stringify({
+                bytes: 7130,
+                path: "reports/report.md",
+              }),
+            },
+          ],
+        },
+        { kind: "text", id: "text-final", text: "最终回答" },
+      ],
+    },
+  ]);
+  await view.render(
+    React.createElement(
+      sdk.TimelineProvider,
+      null,
+      React.createElement(sdk.Timeline, { model }),
+    ),
+  );
+  await click(view.container.querySelector('button[aria-label="执行过程"]'));
+  const panel = view.container.querySelector('[data-slot="collapsible-content"]');
+  const shellRow = Array.from(panel.querySelectorAll("button")).find((button) =>
+    button.textContent?.includes("ls -la"),
+  );
+  assert.ok(shellRow);
+  await click(shellRow);
+  const text = view.container.textContent ?? "";
+  assert.match(text, /命令未找到/);
+  assert.match(text, /退出码 1/);
+  assert.match(text, /19 ms/);
+  assert.doesNotMatch(text, /\\"duration_ms\\"|"exit_code"/);
+  const writeRow = Array.from(panel.querySelectorAll("button")).find((button) =>
+    button.textContent?.includes("reports/report.md"),
+  );
+  assert.ok(writeRow);
+  await click(writeRow);
+  assert.match(view.container.textContent ?? "", /7\.0 KB/);
+  await view.unmount();
+});
+
 test("legacy components use localized labels", async () => {
   const view = mount(null);
   await view.render(

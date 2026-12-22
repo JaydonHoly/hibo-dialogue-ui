@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import {
   Collapsible,
   CollapsibleContent,
@@ -13,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { ChevronRightIcon, SquareTerminalIcon } from "lucide-react";
 import { shellCommandOf } from "../../core/format.ts";
 import type { ToolEntry } from "../../core/transcript.ts";
+import { parseToolPreview } from "./tool-preview.ts";
 import { ToolStatus } from "./ToolStatus.tsx";
 
 const SHELL_TOOL_NAMES = new Set([
@@ -54,6 +56,11 @@ export function ShellTool({
   const command = shellCommandText(tool);
   const activity = toolActivityFromLegacy(tool);
   const statusLabel = getActivityStatusLabel(activity, labels);
+  const parsed = useMemo(() => parseToolPreview(tool.preview), [tool.preview]);
+  const outputText = tool.output || parsed.text;
+  const { exitCode, durationMs, truncated } = parsed.meta;
+  const running = tool.state === "running";
+  const failed = tool.state === "fail";
 
   return (
     <Collapsible
@@ -111,44 +118,61 @@ export function ShellTool({
       <CollapsibleContent>
         <div
           className={cn(
-            "space-y-1.5 font-mono text-xs leading-relaxed",
+            "space-y-2 font-mono leading-relaxed",
             plain
-              ? "mb-2 ml-6 mr-2 rounded-lg border border-border/40 bg-muted/25 px-3 py-2"
-              : "px-3 pb-3",
+              ? "mb-2 ml-6 mr-2 rounded-xl border border-border/50 bg-muted/25 px-3.5 py-2.5"
+              : "px-3.5 pb-3.5",
           )}
         >
-          <div className="whitespace-pre-wrap break-words">
-            <span className="mr-2 select-none text-muted-foreground">$</span>
-            <span className="text-foreground">{command}</span>
-            {tool.state === "running" && !tool.output ? (
-              <span className="ml-0.5 inline-block h-3 w-1.5 animate-pulse bg-foreground/60 align-middle" />
-            ) : null}
+          <div className="flex gap-2 text-[11.5px]">
+            <span className="select-none text-muted-foreground/50">$</span>
+            <span className="min-w-0 flex-1 whitespace-pre-wrap break-words text-foreground/90">
+              {command}
+            </span>
           </div>
-          {tool.output ? (
-            <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/50 px-2.5 py-2 font-mono text-xs leading-relaxed text-muted-foreground">
-              {tool.output}
-              {tool.state === "running" ? (
+          {running && !outputText ? (
+            <div className="flex items-center gap-1.5 rounded-lg bg-background/70 px-3 py-2 text-[11.5px] text-muted-foreground">
+              <span>{labels.toolRunning}</span>
+              <span className="inline-block h-3 w-1.5 animate-pulse bg-muted-foreground/60" />
+            </div>
+          ) : outputText ? (
+            <pre
+              className={cn(
+                "max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-background/70 px-3 py-2 font-mono text-[11.5px] leading-relaxed",
+                failed ? "text-destructive/90" : "text-foreground/75",
+              )}
+            >
+              {outputText}
+              {running ? (
                 <span className="ml-0.5 inline-block h-3 w-1.5 animate-pulse bg-foreground/60 align-middle" />
               ) : null}
             </pre>
+          ) : tool.state === "ok" ? (
+            <div className="rounded-lg bg-background/70 px-3 py-2 text-[11.5px] text-muted-foreground/60">
+              {labels.noOutput}
+            </div>
           ) : null}
-          {tool.state === "ok" && !tool.output ? (
-            tool.preview ? (
-              <pre className="whitespace-pre-wrap break-words rounded-md bg-muted/50 px-2.5 py-2 font-mono text-xs leading-relaxed text-muted-foreground">
-                {tool.preview}
-              </pre>
-            ) : (
-              <div className="text-muted-foreground/70">{labels.noOutput}</div>
-            )
+          {failed && !outputText ? (
+            <div className="space-y-1 rounded-lg bg-destructive/10 px-3 py-2 text-[11.5px] text-destructive">
+              {tool.code ? <div className="font-mono">{tool.code}</div> : null}
+              {!tool.code ? <div>{labels.toolFailed}</div> : null}
+            </div>
           ) : null}
-          {tool.state === "fail" ? (
-            <div className="space-y-1 rounded-md bg-destructive/10 px-2.5 py-2 text-destructive">
-              {tool.code ? <div>{tool.code}</div> : null}
-              {tool.preview ? (
-                <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-destructive/80">
-                  {tool.preview}
-                </pre>
+          {exitCode !== undefined || durationMs !== undefined || truncated ? (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] leading-4 text-muted-foreground/60">
+              {exitCode !== undefined ? (
+                <span
+                  className={cn(
+                    exitCode !== 0 && "font-medium text-destructive/80",
+                  )}
+                >
+                  {labels.toolExitCode(exitCode)}
+                </span>
               ) : null}
+              {durationMs !== undefined ? (
+                <span>{labels.toolDuration(durationMs)}</span>
+              ) : null}
+              {truncated ? <span>{labels.toolTruncated}</span> : null}
             </div>
           ) : null}
         </div>

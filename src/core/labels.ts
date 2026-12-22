@@ -106,6 +106,9 @@ export interface TimelineLabels {
   historyThinking: string;
   historyThinkingRunning: string;
   historyModelOutput: string;
+  toolExitCode: (code: number) => string;
+  toolDuration: (ms: number) => string;
+  toolTruncated: string;
 }
 
 const zhCN: TimelineLabels = {
@@ -221,6 +224,9 @@ const zhCN: TimelineLabels = {
   historyThinking: "已思考",
   historyThinkingRunning: "正在思考",
   historyModelOutput: "过程说明",
+  toolExitCode: (code) => `退出码 ${code}`,
+  toolDuration: (ms) => `${ms} ms`,
+  toolTruncated: "输出已截断",
 };
 
 const en: TimelineLabels = {
@@ -338,6 +344,9 @@ const en: TimelineLabels = {
   historyThinking: "Thought",
   historyThinkingRunning: "Thinking",
   historyModelOutput: "Note",
+  toolExitCode: (code) => `Exit code ${code}`,
+  toolDuration: (ms) => `${ms} ms`,
+  toolTruncated: "Output truncated",
 };
 
 export function resolveTimelineLabels(
