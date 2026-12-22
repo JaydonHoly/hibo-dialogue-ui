@@ -4,13 +4,9 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import {
-  useTimelineConfig,
-  useTimelineLabels,
-} from "@/components/Timeline/context";
+import { useTimelineLabels } from "@/components/Timeline/context";
 import { ActivityIcon } from "@/components/Timeline/ActivityIcon.tsx";
 import {
-  activityLabelWidthClass,
   getActivityStatusLabel,
   toolActivityFromLegacy,
 } from "@/components/Timeline/activity.ts";
@@ -216,10 +212,8 @@ export function ToolCall({
   className?: string;
 }) {
   const labels = useTimelineLabels();
-  const config = useTimelineConfig();
   const activity = toolActivityFromLegacy(tool);
   const statusLabel = getActivityStatusLabel(activity, labels);
-  const labelWidth = activityLabelWidthClass(config.locale);
   const { title, translated } = toolTitle(tool.name || "tool");
   const args = tool.args;
   const argEntries = isPlainObject(args) ? Object.entries(args) : [];
@@ -240,36 +234,35 @@ export function ToolCall({
         className={cn(
           "group/head flex w-full text-left",
           plain
-            ? "-mx-2 items-start gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-muted/35"
+            ? "-mx-2 items-start gap-2 rounded-xl px-2 py-2 transition-colors hover:bg-muted/30"
             : "items-center justify-between gap-3 px-3 py-2",
         )}
       >
         {plain ? (
           <>
-            <span className="grid h-5 w-3.5 shrink-0 place-items-center">
+            <span className="grid h-5 w-4 shrink-0 place-items-center">
               <ActivityIcon activity={activity} />
             </span>
             <span
               className={cn(
-                "shrink-0 whitespace-nowrap text-right text-[12px] font-medium leading-5",
-                labelWidth,
+                "shrink-0 whitespace-nowrap text-[12.5px] font-medium leading-5",
                 activity.status === "error"
                   ? "text-destructive/90"
-                  : "text-muted-foreground/75",
+                  : "text-muted-foreground/80",
               )}
             >
               {statusLabel}
             </span>
-            <span className="shrink-0 text-[12px] leading-5 text-muted-foreground/30">
+            <span className="shrink-0 text-[12.5px] leading-5 text-muted-foreground/30">
               {labels.activitySeparator}
             </span>
             <span
-              className="min-w-0 flex-1 truncate text-[13px] leading-5 text-foreground/80"
+              className="min-w-0 flex-1 truncate text-[13px] leading-5 text-foreground/85"
               title={activity.fullText}
             >
               {activity.text}
             </span>
-            <ChevronRightIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground/40 transition-transform group-data-[open]/tool:rotate-90" />
+            <ChevronRightIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground/40 transition-transform group-data-[open]/tool:rotate-90" />
           </>
         ) : (
           <>
@@ -296,7 +289,9 @@ export function ToolCall({
         <div
           className={cn(
             "space-y-2 text-xs leading-relaxed",
-            plain ? "py-1 pl-9 pr-1" : "px-3 pb-3",
+            plain
+              ? "mb-2 ml-6 mr-2 rounded-lg border border-border/40 bg-muted/20 px-3 py-2"
+              : "px-3 pb-3",
           )}
         >
           {hasArgs ? (
