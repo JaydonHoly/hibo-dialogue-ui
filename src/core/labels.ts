@@ -75,7 +75,6 @@ export interface TimelineLabels {
   browserRetry: string;
   browserAddress: string;
   openWithDefaultApp: string;
-  openWithDefaultAppShort: string;
   openDeliverableWithDefaultApp: (name: string) => string;
   moreDeliverableActions: (name: string) => string;
   download: string;
@@ -224,7 +223,6 @@ const zhCN: TimelineLabels = {
   browserRetry: "重试",
   browserAddress: "预览地址",
   openWithDefaultApp: "用默认应用打开",
-  openWithDefaultAppShort: "打开",
   openDeliverableWithDefaultApp: (name) => `用默认应用打开：${name}`,
   moreDeliverableActions: (name) => `更多操作：${name}`,
   download: "下载",
@@ -376,7 +374,6 @@ const en: TimelineLabels = {
   browserRetry: "Retry",
   browserAddress: "Preview address",
   openWithDefaultApp: "Open with default app",
-  openWithDefaultAppShort: "Open",
   openDeliverableWithDefaultApp: (name) => `Open ${name} with default app`,
   moreDeliverableActions: (name) => `More actions: ${name}`,
   download: "Download",

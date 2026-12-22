@@ -14,7 +14,7 @@ import {
 } from "./context.tsx";
 
 const defaultOpenButtonClass =
-  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border/70 bg-background px-2.5 text-[12px] font-medium text-foreground/80 shadow-[0_1px_1px_rgba(15,17,21,0.03)] transition-colors hover:border-border hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "grid size-8 shrink-0 place-items-center rounded-lg border border-border/70 bg-background text-foreground/80 shadow-[0_1px_1px_rgba(15,17,21,0.03)] transition-colors hover:border-border hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const menuButtonClass =
   "grid h-8 w-7 shrink-0 place-items-center rounded-lg border border-border/70 bg-background text-muted-foreground/75 shadow-[0_1px_1px_rgba(15,17,21,0.03)] transition-colors hover:border-border hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -51,7 +51,6 @@ function DefaultAppOpenButton({
       className={defaultOpenButtonClass}
       type="button"
       aria-label={labels.openDeliverableWithDefaultApp(item.name)}
-      title={labels.openWithDefaultApp}
       onClick={() => {
         void Promise.resolve(
           config.onOpenDeliverableExternal?.(item),
@@ -68,7 +67,6 @@ function DefaultAppOpenButton({
       ) : (
         <AppWindowIcon className="size-4 shrink-0" />
       )}
-      <span>{labels.openWithDefaultAppShort}</span>
     </button>
   );
 }
@@ -208,7 +206,6 @@ export function DeliverablesBlock({
                       )}
                       type="button"
                       aria-label={labels.moreDeliverableActions(item.name)}
-                      title={labels.moreDeliverableActions(item.name)}
                       aria-haspopup="menu"
                       aria-expanded={menuOpen}
                       onClick={() => {
