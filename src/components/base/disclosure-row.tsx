@@ -1,6 +1,7 @@
 import { memo, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
+import { ChevronDownIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CollapsibleRegion } from "./collapsible-region.tsx";
 
 export interface DisclosureRowProps {
   icon: ReactNode;
@@ -50,21 +51,34 @@ export const DisclosureRow = memo(function DisclosureRow({
     event.preventDefault();
     onToggle();
   };
-  const idleIcon = previewChevron ? (
+  const leading = previewChevron ? (
     <>
-      <span className="inline-flex items-center justify-center transition-opacity group-hover/row:opacity-0 group-focus-visible/row:opacity-0">
+      <span
+        className={cn(
+          "inline-flex items-center justify-center transition-opacity duration-150",
+          (open || rowExpands) &&
+            "group-hover/row:opacity-0 group-focus-visible/row:opacity-0",
+          open && "opacity-0",
+        )}
+      >
         {icon}
       </span>
-      <ChevronDownIcon className="absolute inset-0 m-auto size-[14px] opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-visible/row:opacity-100" />
+      <ChevronDownIcon
+        className={cn(
+          "absolute inset-0 m-auto size-[14px] opacity-0 transition-[opacity,transform] duration-200 ease-out group-hover/row:opacity-100 group-focus-visible/row:opacity-100",
+          open && "rotate-180 opacity-100",
+        )}
+      />
     </>
   ) : (
-    icon
+    <ChevronDownIcon
+      className={cn(
+        "size-[14px] transition-transform duration-200 ease-out",
+        open && "rotate-180",
+      )}
+    />
   );
-  const leading = open ? (
-    <ChevronUpIcon className="size-[14px]" />
-  ) : (
-    idleIcon
-  );
+
   return (
     <div
       className={cn("not-prose flex min-w-0 flex-col", className)}
@@ -72,7 +86,7 @@ export const DisclosureRow = memo(function DisclosureRow({
     >
       <div
         className={cn(
-          "flex min-w-0 items-center text-muted-foreground transition-colors hover:text-foreground/80",
+          "flex min-w-0 items-center text-muted-foreground transition-[color,padding] duration-200 ease-out hover:text-foreground/80",
           rowExpands && "cursor-pointer",
           rowClassName,
         )}
@@ -125,7 +139,9 @@ export const DisclosureRow = memo(function DisclosureRow({
           {keepContentWhenOpen || !open ? collapsedContent : null}
         </span>
       </div>
-      {open ? children : null}
+      {children !== undefined && children !== null ? (
+        <CollapsibleRegion open={open}>{children}</CollapsibleRegion>
+      ) : null}
     </div>
   );
 });

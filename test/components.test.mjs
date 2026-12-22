@@ -649,10 +649,10 @@ test("completed turns fold behind a turn summary and live rows stay inline", asy
   );
   assert.ok(groupHeader);
   assert.match(groupHeader.textContent ?? "", /Ran commands/);
-  const groupBody = view.container.querySelector("[data-step-process-body]");
-  assert.ok(groupBody?.hasAttribute("hidden"));
+  assert.equal(view.container.querySelector("[data-step-process-body]"), null);
   await click(groupHeader);
-  assert.ok(groupBody && !groupBody.hasAttribute("hidden"));
+  const groupBody = view.container.querySelector("[data-step-process-body]");
+  assert.ok(groupBody);
   text = view.container.textContent ?? "";
   assert.match(text, /Run command/);
   assert.match(text, /Think/);

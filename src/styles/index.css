@@ -249,6 +249,40 @@
   }
 }
 
+.hibo-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    grid-template-rows 220ms cubic-bezier(0.2, 0, 0, 1),
+    opacity 180ms ease,
+    visibility 0s linear 220ms;
+}
+
+.hibo-collapse[data-open] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    grid-template-rows 220ms cubic-bezier(0.2, 0, 0, 1),
+    opacity 180ms ease,
+    visibility 0s linear 0s;
+}
+
+.hibo-collapse > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hibo-collapse {
+    transition: none;
+  }
+}
+
 .hibo-process-body {
   max-height: min(400px, 50vh);
   overflow-y: auto;

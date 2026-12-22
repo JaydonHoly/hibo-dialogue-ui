@@ -10,6 +10,7 @@ import {
   MessageActions,
   MessageContent,
 } from "@/components/base/message";
+import { CollapsibleRegion } from "@/components/base/collapsible-region.tsx";
 import { Shimmer } from "@/components/base/shimmer";
 import { Markdown, type MarkdownProps } from "@/components/Conversation/Markdown";
 import { UserMessage } from "@/components/Conversation/UserMessage";
@@ -299,6 +300,69 @@ function DefaultAssistantEntry({
     }
   }
 
+  const turnHeader = hasTurnHeader ? (
+    <button
+      type="button"
+      className={cn(
+        "flex h-[33px] w-full shrink-0 items-center border-b border-border/60 pb-2 text-left text-[14px] leading-6 text-muted-foreground transition-colors hover:text-foreground/80 disabled:cursor-default disabled:hover:text-muted-foreground",
+        config.classNames.processHeader,
+      )}
+      disabled={!foldableTurn}
+      aria-expanded={foldableTurn ? turnOpen : undefined}
+      onClick={() => {
+        if (foldableTurn) setTurnOpen((value) => !value);
+      }}
+    >
+      <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
+        {turnLabel}
+      </span>
+      {foldableTurn ? (
+        <ChevronDownIcon
+          className={cn(
+            "ml-1 size-3.5 shrink-0 transition-transform duration-200 ease-out",
+            turnOpen && "rotate-180",
+          )}
+        />
+      ) : null}
+    </button>
+  ) : null;
+
+  const processSegments = segments.map((segment, index) => {
+    if (segment.kind === "process") {
+      const key = segment.blocks[0]?.id ?? `process-${index}`;
+      if (CustomProcess) {
+        return (
+          <CustomProcess
+            key={key}
+            blocks={segment.blocks}
+            context={context}
+          />
+        );
+      }
+      const liveGroup =
+        entry.status === "running" && index === segments.length - 1;
+      return (
+        <ProcessGroup
+          key={key}
+          blocks={segment.blocks}
+          live={liveGroup}
+          grouped={grouped}
+          policy={policy}
+          context={context}
+        />
+      );
+    }
+    return (
+      <div key={segment.block.id}>
+        {renderAssistantBlock(
+          segment.block as Exclude<TimelineBlock, TimelineProcessBlock>,
+          context,
+          handleLinkClick,
+        )}
+      </div>
+    );
+  });
+
   return (
     <Message className={cn("gap-2", config.classNames.entry)} from="assistant">
       <MessageContent
@@ -308,71 +372,23 @@ function DefaultAssistantEntry({
         )}
       >
         {hasTurnHeader ? (
-          <button
-            type="button"
-            className={cn(
-              "flex h-[33px] w-full shrink-0 items-center border-b border-border/60 pb-2 text-left text-[14px] leading-6 text-muted-foreground transition-colors hover:text-foreground/80 disabled:cursor-default disabled:hover:text-muted-foreground",
-              config.classNames.processHeader,
-            )}
-            disabled={!foldableTurn}
-            aria-expanded={foldableTurn ? turnOpen : undefined}
-            onClick={() => {
-              if (foldableTurn) setTurnOpen((value) => !value);
-            }}
+          <div className="flex min-w-0 flex-col">
+            {turnHeader}
+            <CollapsibleRegion
+              open={completed ? turnOpen : true}
+              innerClassName="flex flex-col gap-4 pt-4"
+            >
+              {processSegments}
+            </CollapsibleRegion>
+          </div>
+        ) : processVisible && segments.length > 0 ? (
+          <CollapsibleRegion
+            open={processVisible}
+            innerClassName="flex flex-col gap-4"
           >
-            <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
-              {turnLabel}
-            </span>
-            {foldableTurn ? (
-              <ChevronDownIcon
-                className={cn(
-                  "ml-1 size-3.5 shrink-0 transition-transform duration-100",
-                  turnOpen && "rotate-180",
-                )}
-              />
-            ) : null}
-          </button>
+            {processSegments}
+          </CollapsibleRegion>
         ) : null}
-        {processVisible
-          ? segments.map((segment, index) => {
-              if (segment.kind === "process") {
-                const key = segment.blocks[0]?.id ?? `process-${index}`;
-                if (CustomProcess) {
-                  return (
-                    <CustomProcess
-                      key={key}
-                      blocks={segment.blocks}
-                      context={context}
-                    />
-                  );
-                }
-                const liveGroup =
-                  entry.status === "running" && index === segments.length - 1;
-                return (
-                  <ProcessGroup
-                    key={key}
-                    blocks={segment.blocks}
-                    live={liveGroup}
-                    grouped={grouped}
-                    policy={policy}
-                    context={context}
-                  />
-                );
-              }
-              return (
-                <div key={segment.block.id}>
-                  {renderAssistantBlock(
-                    segment.block as Exclude<
-                      TimelineBlock,
-                      TimelineProcessBlock
-                    >,
-                    context,
-                    handleLinkClick,
-                  )}
-                </div>
-              );
-            })
-          : null}
         {answerArea.map((block) => (
           <div key={block.id}>
             {renderAssistantBlock(

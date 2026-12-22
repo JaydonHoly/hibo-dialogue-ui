@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { CollapsibleRegion } from "@/components/base/collapsible-region.tsx";
 import { DisclosureRow } from "@/components/base/disclosure-row.tsx";
 import { cn } from "@/lib/utils";
 import type { TimelineProcessPolicy } from "../../core/process-display.ts";
@@ -159,22 +160,23 @@ export const ProcessGroup = memo(function ProcessGroup({
           className={config.classNames.processHeader}
         />
       </div>
-      <div
-        ref={bodyRef}
-        hidden={grouped && !open}
-        className={bodyClassName}
-        data-step-process-body=""
-        onScroll={(event) => {
-          const body = event.currentTarget;
-          nearBottomRef.current =
-            body.scrollHeight - body.clientHeight - body.scrollTop < 24;
-          syncEdges();
-        }}
-      >
-        <div ref={contentRef} className="flex flex-col gap-1.5" data-step-process-content="">
-          {rows}
+      <CollapsibleRegion open={!grouped || open}>
+        <div
+          ref={bodyRef}
+          className={bodyClassName}
+          data-step-process-body=""
+          onScroll={(event) => {
+            const body = event.currentTarget;
+            nearBottomRef.current =
+              body.scrollHeight - body.clientHeight - body.scrollTop < 24;
+            syncEdges();
+          }}
+        >
+          <div ref={contentRef} className="flex flex-col gap-1.5" data-step-process-content="">
+            {rows}
+          </div>
         </div>
-      </div>
+      </CollapsibleRegion>
     </div>
   );
 });
