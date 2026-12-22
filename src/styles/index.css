@@ -171,12 +171,16 @@
 }
 
 /* Quiet overlay-like scrollbars for every scroll container inside the SDK. */
-.hibo-timeline-theme * {
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in oklab, var(--muted-foreground) 26%, transparent)
-    transparent;
+@supports (-moz-appearance: none) {
+  .hibo-timeline-theme * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--muted-foreground) 26%, transparent)
+      transparent;
+  }
 }
 
+/* Chromium/WebKit must not receive standard scrollbar-width here: it switches
+   back to the native arrow scrollbar and bypasses the custom track below. */
 .hibo-timeline-theme *::-webkit-scrollbar {
   width: 8px;
   height: 8px;
