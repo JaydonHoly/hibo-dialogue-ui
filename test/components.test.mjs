@@ -367,6 +367,61 @@ test("deliverable cards open the browser viewer and support tabs", async () => {
   await view.unmount();
 });
 
+test("TimelineChat header button opens and closes the side detail viewer", async () => {
+  const view = mount(null);
+  const model = sdk.createTimelineModel([
+    {
+      kind: "assistant",
+      id: "a-detail",
+      status: "completed",
+      blocks: [
+        {
+          kind: "deliverables",
+          id: "d-detail",
+          items: [
+            {
+              id: "f-detail",
+              name: "report.html",
+              path: "reports/report.html",
+              change: "created",
+            },
+          ],
+        },
+        { kind: "text", id: "t-detail", text: "最终回答" },
+      ],
+    },
+  ]);
+  await view.render(
+    React.createElement(
+      sdk.TimelineProvider,
+      {
+        locale: "en",
+        fileBrowser: {
+          enabled: true,
+          resolveUrl: (item) => `/preview/${item.name}`,
+        },
+      },
+      React.createElement(sdk.TimelineChat, { model, title: "Chat" }),
+    ),
+  );
+  let button = view.container.querySelector('button[aria-label="View details"]');
+  assert.ok(button);
+  await click(button);
+  await settle();
+  const browser = view.container.querySelector('[data-timeline-browser="true"]');
+  assert.ok(browser, "detail viewer should open");
+  assert.equal(
+    browser.querySelector("iframe")?.getAttribute("src"),
+    "/preview/report.html",
+  );
+  button = view.container.querySelector('button[aria-label="Hide details"]');
+  assert.ok(button);
+  await click(button);
+  await settle();
+  assert.equal(view.container.querySelector('[data-timeline-browser="true"]'), null);
+  await view.unmount();
+});
+
 test("deliverable cards render two per row with default open and dropdown actions", async () => {
   const openedExternal = [];
   const downloaded = [];

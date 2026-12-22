@@ -1,7 +1,10 @@
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import { PanelRightCloseIcon, PanelRightOpenIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   createTimelineModel,
+  type TimelineAssistantEntry,
+  type TimelineDeliverable,
   type TimelineModel,
 } from "../../core/timeline.ts";
 import type {
@@ -11,6 +14,7 @@ import type { TimelineBlockedInfo } from "../../core/timeline.ts";
 import { Timeline } from "./Timeline.tsx";
 import {
   useTimelineConfig,
+  useTimelineFileBrowser,
   type TimelineSlots,
 } from "./context.tsx";
 import { useTimelineStore } from "./use-timeline.ts";
@@ -67,6 +71,26 @@ function TimelineChatView({
   );
   const scrollRef = useRef<HTMLElement | null>(null);
   const nearBottomRef = useRef(true);
+  const fileBrowser = useTimelineFileBrowser();
+  const latestDeliverable = useMemo<{
+    item: TimelineDeliverable;
+    entry: TimelineAssistantEntry;
+  } | null>(() => {
+    for (let entryIndex = model.entries.length - 1; entryIndex >= 0; entryIndex -= 1) {
+      const entry = model.entries[entryIndex];
+      if (!entry || entry.kind !== "assistant") continue;
+      for (let blockIndex = entry.blocks.length - 1; blockIndex >= 0; blockIndex -= 1) {
+        const block = entry.blocks[blockIndex];
+        if (!block || block.kind !== "deliverables" || block.items.length === 0) {
+          continue;
+        }
+        const item = block.items[block.items.length - 1];
+        if (item) return { item, entry };
+      }
+    }
+    return null;
+  }, [model.entries]);
+  const showDetailButton = fileBrowser.enabled && latestDeliverable !== null;
 
   useLayoutEffect(() => {
     const element = scrollRef.current;
@@ -76,16 +100,53 @@ function TimelineChatView({
     }
   }, [version]);
 
-  const header = config.slots.header ?? (title ? (
-    <header className="flex h-14 shrink-0 items-center justify-between px-6">
+  const header = config.slots.header ?? (title || showDetailButton ? (
+    <header className="flex h-14 shrink-0 items-center justify-between gap-3 px-6">
       <h1 className="truncate text-[15px] font-medium tracking-tight text-foreground">
         {title}
       </h1>
-      {status === "running" ? (
-        <span className="text-[11px] text-muted-foreground/60">
-          {config.labels.runningElapsed}
-        </span>
-      ) : null}
+      <div className="flex shrink-0 items-center gap-2">
+        {status === "running" ? (
+          <span className="text-[11px] text-muted-foreground/60">
+            {config.labels.runningElapsed}
+          </span>
+        ) : null}
+        {showDetailButton && latestDeliverable ? (
+          <button
+            type="button"
+            className={cn(
+              "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border/65 bg-background px-2.5 text-[12px] font-medium text-foreground/75 shadow-[0_1px_1px_rgba(15,17,21,0.03)] transition-colors hover:border-border hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              fileBrowser.open && "border-border bg-muted text-foreground",
+            )}
+            aria-label={
+              fileBrowser.open
+                ? config.labels.closeDetailView
+                : config.labels.openDetailView
+            }
+            aria-pressed={fileBrowser.open}
+            onClick={() => {
+              if (fileBrowser.open) {
+                fileBrowser.close();
+                return;
+              }
+              void fileBrowser.openDeliverable(latestDeliverable.item, {
+                entry: latestDeliverable.entry,
+              });
+            }}
+          >
+            {fileBrowser.open ? (
+              <PanelRightCloseIcon className="size-4" />
+            ) : (
+              <PanelRightOpenIcon className="size-4" />
+            )}
+            <span>
+              {fileBrowser.open
+                ? config.labels.closeDetailView
+                : config.labels.openDetailView}
+            </span>
+          </button>
+        ) : null}
+      </div>
     </header>
   ) : null);
 
