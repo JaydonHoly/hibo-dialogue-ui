@@ -5,6 +5,7 @@ import {
   DownloadIcon,
 } from "lucide-react";
 import { attachmentVisual } from "@/components/base/attachment-visual";
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { attachmentView } from "../../core/format.ts";
 import type { TimelineDeliverable } from "../../core/timeline.ts";
@@ -29,6 +30,7 @@ function DefaultAppOpenButton({
   const { labels, config } = context;
   const resolver = config.resolveDeliverableAppIcon;
   const [iconUrl, setIconUrl] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -51,13 +53,18 @@ function DefaultAppOpenButton({
       className={defaultOpenButtonClass}
       type="button"
       aria-label={labels.openDeliverableWithDefaultApp(item.name)}
+      disabled={busy}
       onClick={() => {
-        void Promise.resolve(
-          config.onOpenDeliverableExternal?.(item),
-        ).catch(() => {});
+        if (busy) return;
+        setBusy(true);
+        void Promise.resolve(config.onOpenDeliverableExternal?.(item))
+          .catch(() => {})
+          .finally(() => setBusy(false));
       }}
     >
-      {iconUrl ? (
+      {busy ? (
+        <Spinner className="size-4 shrink-0" />
+      ) : iconUrl ? (
         <img
           className="size-[18px] shrink-0 object-contain"
           src={iconUrl}
@@ -132,7 +139,7 @@ export function DeliverablesBlock({
         const menuOpen = openMenuId === item.id;
         return (
           <div
-            className="group/deliverable relative flex min-w-0 items-stretch overflow-hidden rounded-xl border border-border/70 bg-background shadow-[0_1px_2px_rgba(15,17,21,0.04)] transition-colors hover:border-border hover:bg-muted/15"
+            className="group/deliverable relative flex min-w-0 items-stretch rounded-xl border border-border/70 bg-background shadow-[0_1px_2px_rgba(15,17,21,0.04)] transition-colors hover:border-border hover:bg-muted/15"
             key={item.id}
           >
             <button
@@ -191,7 +198,7 @@ export function DeliverablesBlock({
 
             {hasDefaultOpen || hasMenu ? (
               <div
-                className="flex shrink-0 items-center gap-1 border-l border-border/60 bg-muted/15 px-1.5 py-1.5"
+                className="flex shrink-0 items-center gap-1 rounded-r-xl border-l border-border/60 bg-muted/15 px-1.5 py-1.5"
                 ref={menuOpen ? menuContainerRef : undefined}
               >
                 {hasDefaultOpen ? (
@@ -223,7 +230,7 @@ export function DeliverablesBlock({
                     </button>
                     {menuOpen ? (
                       <div
-                        className="absolute bottom-full right-0 z-30 mb-1 min-w-[192px] rounded-xl border border-border/80 bg-popover p-1 text-popover-foreground shadow-lg shadow-black/10"
+                        className="absolute bottom-full right-0 z-50 mb-1 min-w-[192px] rounded-xl border border-border/80 bg-popover p-1 text-popover-foreground shadow-lg shadow-black/10"
                         role="menu"
                         aria-label={labels.moreDeliverableActions(item.name)}
                       >
