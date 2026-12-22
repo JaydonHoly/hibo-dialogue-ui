@@ -228,6 +228,9 @@ export interface TimelineConfig {
   onOpenDeliverable?: (item: TimelineDeliverable) => void;
   onOpenDeliverableExternal?: (item: TimelineDeliverable) => void | Promise<void>;
   onDownloadDeliverable?: (item: TimelineDeliverable) => void | Promise<void>;
+  resolveDeliverableAppIcon?: (
+    item: TimelineDeliverable,
+  ) => Promise<string | null> | string | null;
   deliverableActions?: TimelineDeliverableAction[];
   fileBrowser?: TimelineFileBrowserConfig;
 }
@@ -289,6 +292,7 @@ export function TimelineProvider({
   onOpenDeliverable,
   onOpenDeliverableExternal,
   onDownloadDeliverable,
+  resolveDeliverableAppIcon,
   deliverableActions,
   fileBrowser,
   children,
@@ -512,6 +516,8 @@ export function TimelineProvider({
         onOpenDeliverableExternal ?? parent?.onOpenDeliverableExternal,
       onDownloadDeliverable:
         onDownloadDeliverable ?? parent?.onDownloadDeliverable,
+      resolveDeliverableAppIcon:
+        resolveDeliverableAppIcon ?? parent?.resolveDeliverableAppIcon,
       deliverableActions: deliverableActions ?? parent?.deliverableActions,
       fileBrowser: resolvedFileBrowser,
     }),
@@ -534,6 +540,7 @@ export function TimelineProvider({
       onOpenDeliverable,
       onOpenDeliverableExternal,
       onDownloadDeliverable,
+      resolveDeliverableAppIcon,
       deliverableActions,
       resolvedFileBrowser,
     ],

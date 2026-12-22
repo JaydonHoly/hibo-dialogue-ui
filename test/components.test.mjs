@@ -397,6 +397,8 @@ test("deliverable cards render two per row with default open and dropdown action
         fileBrowser: { enabled: true },
         onOpenDeliverableExternal: (item) => openedExternal.push(item.id),
         onDownloadDeliverable: (item) => downloaded.push(item.id),
+        resolveDeliverableAppIcon: (item) =>
+          item.name.endsWith(".html") ? "data:image/png;base64,AAA" : null,
         deliverableActions: [
           {
             id: "browser",
@@ -408,9 +410,23 @@ test("deliverable cards render two per row with default open and dropdown action
       React.createElement(sdk.Timeline, { model }),
     ),
   );
+  await act(async () => {
+    await Promise.resolve();
+  });
   const group = view.container.querySelector('[role="group"]');
   assert.ok(group?.className.includes("grid-cols-2"));
   assert.equal(group.querySelectorAll("button").length, 6);
+  const htmlOpenButton = view.container.querySelector(
+    'button[aria-label="Open report.html with default app"]',
+  );
+  assert.equal(
+    htmlOpenButton?.querySelector("img")?.getAttribute("src"),
+    "data:image/png;base64,AAA",
+  );
+  const svgOpenButton = view.container.querySelector(
+    'button[aria-label="Open chart.svg with default app"]',
+  );
+  assert.equal(svgOpenButton?.querySelector("img"), null);
 
   await click(
     view.container.querySelector('button[aria-label="Open report.html with default app"]'),

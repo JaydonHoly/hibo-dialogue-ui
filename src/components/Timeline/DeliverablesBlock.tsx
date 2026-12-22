@@ -16,6 +16,59 @@ import {
 const iconButtonClass =
   "grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground/65 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
+function DefaultAppOpenButton({
+  item,
+  context,
+}: {
+  item: TimelineDeliverable;
+  context: TimelineRenderContext;
+}) {
+  const { labels, config } = context;
+  const resolver = config.resolveDeliverableAppIcon;
+  const [iconUrl, setIconUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setIconUrl(null);
+    if (!resolver) return;
+    void Promise.resolve(resolver(item))
+      .then((url) => {
+        if (!cancelled && typeof url === "string" && url.trim()) {
+          setIconUrl(url);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [item.path, item.name, item.artifact, resolver]);
+
+  return (
+    <button
+      className={iconButtonClass}
+      type="button"
+      aria-label={labels.openDeliverableWithDefaultApp(item.name)}
+      title={labels.openWithDefaultApp}
+      onClick={() => {
+        void Promise.resolve(
+          config.onOpenDeliverableExternal?.(item),
+        ).catch(() => {});
+      }}
+    >
+      {iconUrl ? (
+        <img
+          className="size-4 object-contain"
+          src={iconUrl}
+          alt=""
+          draggable={false}
+        />
+      ) : (
+        <AppWindowIcon className="size-3.5" />
+      )}
+    </button>
+  );
+}
+
 export function DeliverablesBlock({
   items,
   context,
@@ -140,19 +193,7 @@ export function DeliverablesBlock({
                 ref={menuOpen ? menuContainerRef : undefined}
               >
                 {hasDefaultOpen ? (
-                  <button
-                    className={iconButtonClass}
-                    type="button"
-                    aria-label={labels.openDeliverableWithDefaultApp(item.name)}
-                    title={labels.openWithDefaultApp}
-                    onClick={() => {
-                      void Promise.resolve(
-                        config.onOpenDeliverableExternal?.(item),
-                      ).catch(() => {});
-                    }}
-                  >
-                    <AppWindowIcon className="size-3.5" />
-                  </button>
+                  <DefaultAppOpenButton item={item} context={context} />
                 ) : null}
                 {hasMenu ? (
                   <div className="relative">
