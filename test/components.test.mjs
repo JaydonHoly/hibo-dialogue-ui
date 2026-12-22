@@ -727,7 +727,7 @@ test("activity status prefixes describe thinking, reading and skill stages", asy
   await view.unmount();
 });
 
-test("expanded process history labels thought, model output and tool items", async () => {
+test("text replies end the process fold and later process starts a new fold", async () => {
   const view = mount(null);
   const model = sdk.createTimelineModel([
     {
@@ -761,21 +761,27 @@ test("expanded process history labels thought, model output and tool items", asy
       React.createElement(sdk.Timeline, { model }),
     ),
   );
-  await click(view.container.querySelector('button[aria-label="Steps"]'));
-  const text = view.container.textContent ?? "";
+  const triggers = view.container.querySelectorAll('button[aria-label="Steps"]');
+  assert.equal(triggers.length, 2);
+  const initialText = view.container.textContent ?? "";
+  assert.match(initialText, /中间模型输出/);
+  assert.match(initialText, /最终回答/);
+  assert.doesNotMatch(initialText, /Interim reply/);
+
+  await click(triggers[0]);
+  let text = view.container.textContent ?? "";
   assert.match(text, /Thought/);
   assert.match(text, /思考正文/);
-  assert.match(text, /Interim reply/);
-  assert.match(text, /中间模型输出/);
+
+  await click(triggers[1]);
+  text = view.container.textContent ?? "";
   assert.match(text, /Read/);
   assert.match(text, /src\/App\.tsx/);
-  assert.match(text, /最终回答/);
   const toolRow = Array.from(
     view.container.querySelectorAll('[data-slot="collapsible-content"] button'),
   ).find((button) => button.textContent?.includes("src/App.tsx"));
   await click(toolRow);
   assert.match(view.container.textContent ?? "", /read output/);
-  assert.ok(view.container.querySelector('[data-slot="collapsible-content"] [data-slot="collapsible-content"]'));
   await view.unmount();
 });
 

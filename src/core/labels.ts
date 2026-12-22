@@ -105,7 +105,6 @@ export interface TimelineLabels {
   activityFailed: string;
   historyThinking: string;
   historyThinkingRunning: string;
-  historyModelOutput: string;
   toolExitCode: (code: number) => string;
   toolDuration: (ms: number) => string;
   toolTruncated: string;
@@ -223,7 +222,6 @@ const zhCN: TimelineLabels = {
   activityFailed: "执行失败",
   historyThinking: "已思考",
   historyThinkingRunning: "正在思考",
-  historyModelOutput: "中间回复",
   toolExitCode: (code) => `退出码 ${code}`,
   toolDuration: (ms) => `${ms} ms`,
   toolTruncated: "输出已截断",
@@ -343,7 +341,6 @@ const en: TimelineLabels = {
   activityFailed: "Failed",
   historyThinking: "Thought",
   historyThinkingRunning: "Thinking",
-  historyModelOutput: "Interim reply",
   toolExitCode: (code) => `Exit code ${code}`,
   toolDuration: (ms) => `${ms} ms`,
   toolTruncated: "Output truncated",

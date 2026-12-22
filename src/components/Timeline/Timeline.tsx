@@ -3,7 +3,6 @@ import {
   CheckIcon,
   ChevronRightIcon,
   CopyIcon,
-  MessageSquareIcon,
   SparklesIcon,
 } from "lucide-react";
 import {
@@ -130,11 +129,9 @@ function TimelineRunningStatus({
 function ActivityHistoryBlock({
   block,
   context,
-  onLinkClick,
 }: {
   block: TimelineBlock;
   context: TimelineRenderContext;
-  onLinkClick?: MarkdownProps["onLinkClick"];
 }) {
   const { config, labels } = context;
   if (block.kind === "thinking") {
@@ -184,48 +181,15 @@ function ActivityHistoryBlock({
       </div>
     );
   }
-  if (block.kind === "text") {
-    if (config.components.Text) {
-      const CustomText = config.components.Text;
-      return <CustomText block={block} context={context} />;
-    }
-    return (
-      <div
-        className={cn(
-          "flex items-start gap-2 rounded-md px-1.5 py-1",
-          config.classNames.text,
-        )}
-      >
-        <span className="grid h-5 w-3.5 shrink-0 place-items-center">
-          <MessageSquareIcon className="size-3.5 text-muted-foreground/45" />
-        </span>
-        <span className="shrink-0 whitespace-nowrap text-[12px] font-medium leading-5 text-muted-foreground/80">
-          {labels.historyModelOutput}
-        </span>
-        <span className="shrink-0 text-[12px] leading-5 text-muted-foreground/30">
-          {labels.activitySeparator}
-        </span>
-        <div className="min-w-0 flex-1 text-[13px] leading-relaxed text-foreground/85">
-          <Markdown
-            text={block.text}
-            streaming={Boolean(block.streaming)}
-            onLinkClick={onLinkClick}
-          />
-        </div>
-      </div>
-    );
-  }
   return null;
 }
 
 function DefaultActivityFold({
   blocks,
   context,
-  onLinkClick,
 }: {
   blocks: TimelineBlock[];
   context: TimelineRenderContext;
-  onLinkClick?: MarkdownProps["onLinkClick"];
 }) {
   const { config, labels } = context;
   const activity = useMemo(
@@ -293,7 +257,6 @@ function DefaultActivityFold({
                 key={block.id}
                 block={block}
                 context={context}
-                onLinkClick={onLinkClick}
               />
             ))}
           </div>
@@ -303,39 +266,28 @@ function DefaultActivityFold({
   );
 }
 
-function splitAssistantBlocks(blocks: TimelineBlock[]): {
-  processBlocks: TimelineBlock[];
-  finalText: TimelineBlock | null;
-  trailingBlocks: TimelineBlock[];
-} {
-  let finalTextIndex = -1;
-  for (let index = blocks.length - 1; index >= 0; index -= 1) {
-    if (blocks[index]?.kind === "text") {
-      finalTextIndex = index;
-      break;
+type AssistantSegment =
+  | { kind: "process"; blocks: TimelineProcessBlock[] }
+  | { kind: "block"; block: TimelineBlock };
+
+function groupAssistantSegments(blocks: TimelineBlock[]): AssistantSegment[] {
+  const segments: AssistantSegment[] = [];
+  let process: TimelineProcessBlock[] = [];
+  const flush = () => {
+    if (process.length === 0) return;
+    segments.push({ kind: "process", blocks: process });
+    process = [];
+  };
+  for (const block of blocks) {
+    if (block.kind === "thinking" || block.kind === "tools") {
+      process.push(block);
+    } else {
+      flush();
+      segments.push({ kind: "block", block });
     }
   }
-  const processBlocks: TimelineBlock[] = [];
-  const trailingBlocks: TimelineBlock[] = [];
-  blocks.forEach((block, index) => {
-    if (index === finalTextIndex) return;
-    if (block.kind === "deliverables" || block.kind === "custom") {
-      if (finalTextIndex === -1 || index > finalTextIndex) {
-        trailingBlocks.push(block);
-        return;
-      }
-    }
-    if (finalTextIndex === -1 || index < finalTextIndex) {
-      processBlocks.push(block);
-      return;
-    }
-    processBlocks.push(block);
-  });
-  return {
-    processBlocks,
-    finalText: finalTextIndex >= 0 ? blocks[finalTextIndex] ?? null : null,
-    trailingBlocks,
-  };
+  flush();
+  return segments;
 }
 
 function renderAssistantBlock(
@@ -434,16 +386,11 @@ function DefaultAssistantEntry({
       ctrlKey: event.ctrlKey,
       shiftKey: event.shiftKey,
     });
-  const { processBlocks, finalText, trailingBlocks } = useMemo(
-    () => splitAssistantBlocks(entry.blocks),
+  const segments = useMemo(
+    () => groupAssistantSegments(entry.blocks),
     [entry.blocks],
   );
   const CustomProcess = config.components.Process;
-  const useCustomProcess =
-    Boolean(CustomProcess) &&
-    processBlocks.every(
-      (block) => block.kind === "thinking" || block.kind === "tools",
-    );
   const fullText = useMemo(
     () =>
       entry.blocks
@@ -469,38 +416,32 @@ function DefaultAssistantEntry({
           config.classNames.assistantEntry,
         )}
       >
-        {processBlocks.length > 0 ? (
-          useCustomProcess && CustomProcess ? (
-            <CustomProcess
-              blocks={processBlocks as TimelineProcessBlock[]}
-              context={context}
-            />
-          ) : (
-            <DefaultActivityFold
-              blocks={processBlocks}
-              context={context}
-              onLinkClick={handleLinkClick}
-            />
-          )
-        ) : null}
-        {finalText ? (
-          <div key={finalText.id}>
-            {renderAssistantBlock(
-              finalText as Exclude<TimelineBlock, TimelineProcessBlock>,
-              context,
-              handleLinkClick,
-            )}
-          </div>
-        ) : null}
-        {trailingBlocks.map((block) => (
-          <div key={block.id}>
-            {renderAssistantBlock(
-              block as Exclude<TimelineBlock, TimelineProcessBlock>,
-              context,
-              handleLinkClick,
-            )}
-          </div>
-        ))}
+        {segments.map((segment) => {
+          if (segment.kind === "process") {
+            return CustomProcess ? (
+              <CustomProcess
+                key={segment.blocks[0]?.id ?? "process"}
+                blocks={segment.blocks}
+                context={context}
+              />
+            ) : (
+              <DefaultActivityFold
+                key={segment.blocks[0]?.id ?? "process"}
+                blocks={segment.blocks}
+                context={context}
+              />
+            );
+          }
+          return (
+            <div key={segment.block.id}>
+              {renderAssistantBlock(
+                segment.block as Exclude<TimelineBlock, TimelineProcessBlock>,
+                context,
+                handleLinkClick,
+              )}
+            </div>
+          );
+        })}
         {entry.status === "running" ? (
           <TimelineRunningStatus createdAt={entry.createdAt} context={context} />
         ) : null}
