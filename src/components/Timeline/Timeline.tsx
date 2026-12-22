@@ -455,7 +455,7 @@ function TimelineUserCopyAction({
   }
   return (
     <div className="flex justify-end">
-      <MessageActions className="opacity-45 transition-opacity duration-150 hover:opacity-100 group-hover:opacity-100 focus-within:opacity-100">
+      <MessageActions className="opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
         <MessageAction
           label={copied ? labels.copied : labels.copy}
           onClick={() => void copy()}
