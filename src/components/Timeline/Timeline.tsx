@@ -145,22 +145,22 @@ function ActivityHistoryBlock({
     return (
       <div
         className={cn(
-          "-mx-2 flex items-start gap-2 rounded-lg px-2 py-2",
+          "flex items-start gap-2 rounded-md px-1.5 py-1",
           config.classNames.thinking,
         )}
       >
-        <span className="grid h-5 w-4 shrink-0 place-items-center">
-          <SparklesIcon className="size-3.5 text-violet-500/70" />
+        <span className="grid h-5 w-3.5 shrink-0 place-items-center">
+          <SparklesIcon className="size-3.5 text-muted-foreground/45" />
         </span>
-        <span className="shrink-0 whitespace-nowrap text-[12.5px] font-medium leading-5 text-muted-foreground/80">
+        <span className="shrink-0 whitespace-nowrap text-[12px] font-medium leading-5 text-muted-foreground/80">
           {block.streaming
             ? labels.historyThinkingRunning
             : labels.historyThinking}
         </span>
-        <span className="shrink-0 text-[12.5px] leading-5 text-muted-foreground/30">
+        <span className="shrink-0 text-[12px] leading-5 text-muted-foreground/30">
           {labels.activitySeparator}
         </span>
-        <div className="min-w-0 flex-1 whitespace-pre-wrap break-words text-[13px] leading-6 text-muted-foreground">
+        <div className="min-w-0 flex-1 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-muted-foreground">
           {block.text}
           {block.streaming ? (
             <span className="ml-0.5 inline-block h-3 w-1.5 animate-pulse bg-muted-foreground/60 align-middle" />
@@ -192,20 +192,20 @@ function ActivityHistoryBlock({
     return (
       <div
         className={cn(
-          "-mx-2 flex items-start gap-2 rounded-lg px-2 py-2",
+          "flex items-start gap-2 rounded-md px-1.5 py-1",
           config.classNames.text,
         )}
       >
-        <span className="grid h-5 w-4 shrink-0 place-items-center">
+        <span className="grid h-5 w-3.5 shrink-0 place-items-center">
           <MessageSquareIcon className="size-3.5 text-muted-foreground/45" />
         </span>
-        <span className="shrink-0 whitespace-nowrap text-[12.5px] font-medium leading-5 text-muted-foreground/80">
+        <span className="shrink-0 whitespace-nowrap text-[12px] font-medium leading-5 text-muted-foreground/80">
           {labels.historyModelOutput}
         </span>
-        <span className="shrink-0 text-[12.5px] leading-5 text-muted-foreground/30">
+        <span className="shrink-0 text-[12px] leading-5 text-muted-foreground/30">
           {labels.activitySeparator}
         </span>
-        <div className="min-w-0 flex-1 text-[13px] leading-6 text-foreground/85">
+        <div className="min-w-0 flex-1 text-[13px] leading-relaxed text-foreground/85">
           <Markdown
             text={block.text}
             streaming={Boolean(block.streaming)}
@@ -249,16 +249,16 @@ function DefaultActivityFold({
       <CollapsibleTrigger
         aria-label={labels.processTitle}
         className={cn(
-          "group/head -mx-2 flex w-full items-start gap-2 rounded-xl px-2 py-2 text-left transition-colors hover:bg-muted/30",
+          "group/head -mx-2 flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted/30 group-data-[open]/process:bg-muted/20",
           config.classNames.processHeader,
         )}
       >
-        <span className="grid h-5 w-4 shrink-0 place-items-center">
+        <span className="grid h-5 w-3.5 shrink-0 place-items-center">
           <ActivityIcon activity={activity} />
         </span>
         <span
           className={cn(
-            "shrink-0 whitespace-nowrap text-[12.5px] font-medium leading-5",
+            "shrink-0 whitespace-nowrap text-[12px] font-medium leading-5",
             running
               ? "text-foreground/80"
               : failed
@@ -268,7 +268,7 @@ function DefaultActivityFold({
         >
           {statusLabel}
         </span>
-        <span className="shrink-0 text-[12.5px] leading-5 text-muted-foreground/30">
+        <span className="shrink-0 text-[12px] leading-5 text-muted-foreground/30">
           {labels.activitySeparator}
         </span>
         <ActivityTicker
@@ -278,23 +278,25 @@ function DefaultActivityFold({
           failed={failed}
           mono={activity.kind === "tool" && activity.category === "shell"}
         />
-        <ChevronRightIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground/40 transition-transform group-data-[open]/process:rotate-90" />
+        <ChevronRightIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground/40 transition-transform group-data-[open]/process:rotate-90" />
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div
           className={cn(
-            "mt-1 space-y-0.5 border-t border-border/35 pt-1",
+            "mt-1.5 rounded-xl border border-border/45 bg-muted/20 p-1",
             config.classNames.processContent,
           )}
         >
-          {blocks.map((block) => (
-            <ActivityHistoryBlock
-              key={block.id}
-              block={block}
-              context={context}
-              onLinkClick={onLinkClick}
-            />
-          ))}
+          <div className="space-y-0">
+            {blocks.map((block) => (
+              <ActivityHistoryBlock
+                key={block.id}
+                block={block}
+                context={context}
+                onLinkClick={onLinkClick}
+              />
+            ))}
+          </div>
         </div>
       </CollapsibleContent>
     </Collapsible>

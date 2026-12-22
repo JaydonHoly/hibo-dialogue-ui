@@ -75,18 +75,18 @@ export function ShellTool({
         className={cn(
           "group/head flex w-full text-left",
           plain
-            ? "-mx-2 items-start gap-2 rounded-xl px-2 py-2 transition-colors hover:bg-muted/30"
+            ? "items-start gap-2 rounded-md px-1.5 py-1 transition-colors hover:bg-background/70"
             : "items-center justify-between gap-3 px-3 py-2",
         )}
       >
         {plain ? (
           <>
-            <span className="grid h-5 w-4 shrink-0 place-items-center">
+            <span className="grid h-5 w-3.5 shrink-0 place-items-center">
               <ActivityIcon activity={activity} />
             </span>
             <span
               className={cn(
-                "shrink-0 whitespace-nowrap text-[12.5px] font-medium leading-5",
+                "shrink-0 whitespace-nowrap text-[12px] font-medium leading-5",
                 activity.status === "error"
                   ? "text-destructive/90"
                   : "text-muted-foreground/80",
@@ -94,13 +94,13 @@ export function ShellTool({
             >
               {statusLabel}
             </span>
-            <span className="shrink-0 text-[12.5px] leading-5 text-muted-foreground/30">
+            <span className="shrink-0 text-[12px] leading-5 text-muted-foreground/30">
               {labels.activitySeparator}
             </span>
-            <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] leading-5 text-foreground/85">
+            <span className="min-w-0 flex-1 truncate font-mono text-[12px] leading-5 text-foreground/85">
               {command}
             </span>
-            <ChevronRightIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground/40 transition-transform group-data-[open]/tool:rotate-90" />
+            <ChevronRightIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground/40 transition-transform group-data-[open]/tool:rotate-90" />
           </>
         ) : (
           <>
@@ -120,7 +120,7 @@ export function ShellTool({
           className={cn(
             "space-y-2 font-mono leading-relaxed",
             plain
-              ? "mb-2 ml-6 mr-2 rounded-xl border border-border/50 bg-muted/25 px-3.5 py-2.5"
+              ? "mb-1.5 ml-5 mr-1 rounded-lg border border-border/45 bg-background/70 px-2.5 py-2"
               : "px-3.5 pb-3.5",
           )}
         >

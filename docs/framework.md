@@ -178,7 +178,7 @@ adapter.dispose();
 展开后的完整历史也带开头说明，避免把过程内模型文本误认为思考：
 
 - 思考块：`已思考：完整思考正文`（流式中为 `正在思考：…`）
-- 过程内中间文本：`过程说明：Markdown 正文`；它不是思考内容
+- 过程内中间文本：`中间回复：Markdown 正文`；它是模型在步骤之间给用户的过渡回复，不是思考内容
 - 工具：使用内置 `ShellTool / ToolCall` 组件渲染，头部为自然语言 `状态前缀：执行详情`，例如 `已运行：ls -la`、`已读取：src/App.tsx`；点击使用组件自身的参数/输出/结果折叠视图
 - 自定义工具渲染器、`components.Tools`、`components.Thinking`、`components.Text` 仍然可接管对应展示
 - 工具输出不再由时间轴自行实现一套平行 UI，而是复用并增强 `src/components/tools/*` 组件

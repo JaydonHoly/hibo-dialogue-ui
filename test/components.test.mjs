@@ -765,7 +765,7 @@ test("expanded process history labels thought, model output and tool items", asy
   const text = view.container.textContent ?? "";
   assert.match(text, /Thought/);
   assert.match(text, /思考正文/);
-  assert.match(text, /Note/);
+  assert.match(text, /Interim reply/);
   assert.match(text, /中间模型输出/);
   assert.match(text, /Read/);
   assert.match(text, /src\/App\.tsx/);
