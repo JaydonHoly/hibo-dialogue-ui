@@ -1,18 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangleIcon,
   CheckIcon,
   ChevronRightIcon,
   CopyIcon,
-  FileTextIcon,
-  GlobeIcon,
   MessageSquareIcon,
-  PencilIcon,
-  SearchIcon,
   SparklesIcon,
-  SquareTerminalIcon,
-  Trash2Icon,
-  WrenchIcon,
 } from "lucide-react";
 import {
   Message,
@@ -45,12 +37,11 @@ import type {
 } from "../../core/timeline.ts";
 import { DeliverablesBlock } from "./DeliverablesBlock";
 import { ActivityTicker } from "./ActivityTicker.tsx";
+import { ActivityIcon } from "./ActivityIcon.tsx";
 import {
-  formatToolActivity,
+  activityLabelWidthClass,
   getActivityStatusLabel,
   getLatestTimelineActivity,
-  toolActivityCategory,
-  type TimelineLatestActivity,
 } from "./activity.ts";
 import {
   TimelineConfigContext,
@@ -137,146 +128,6 @@ function TimelineRunningStatus({
   );
 }
 
-function toolDetailsText(tool: TimelineTool): string {
-  const parts: string[] = [];
-  if (tool.output) {
-    parts.push(tool.output);
-  } else {
-    if (tool.preview) parts.push(tool.preview);
-    if (tool.args !== undefined) {
-      try {
-        const argsText = JSON.stringify(tool.args, null, 2);
-        parts.push(argsText.length > 4000 ? `${argsText.slice(0, 4000)}…` : argsText);
-      } catch {
-        parts.push(String(tool.args));
-      }
-    }
-  }
-  if (tool.code) parts.push(`code: ${tool.code}`);
-  const joined = parts.filter(Boolean).join("\n\n");
-  return joined.length > 4000 ? `${joined.slice(0, 4000)}…` : joined;
-}
-
-function activityLabelWidth(locale: string): string {
-  return locale === "en" ? "w-[7.75rem]" : "w-[5.25rem]";
-}
-
-function ActivityIcon({ activity }: { activity: TimelineLatestActivity }) {
-  if (activity.status === "running" || activity.streaming) {
-    return <Spinner className="size-3.5 text-[var(--blue)]" />;
-  }
-  if (activity.status === "error") {
-    return <AlertTriangleIcon className="size-3.5 text-destructive/80" />;
-  }
-  if (activity.kind === "thinking") {
-    return <SparklesIcon className="size-3.5 text-violet-500/70" />;
-  }
-  if (activity.kind === "text") {
-    return <MessageSquareIcon className="size-3.5 text-muted-foreground/45" />;
-  }
-  switch (activity.category) {
-    case "shell":
-      return <SquareTerminalIcon className="size-3.5 text-sky-600/70" />;
-    case "read":
-      return <FileTextIcon className="size-3.5 text-emerald-600/70" />;
-    case "write":
-    case "edit":
-      return <PencilIcon className="size-3.5 text-amber-600/75" />;
-    case "delete":
-      return <Trash2Icon className="size-3.5 text-rose-500/70" />;
-    case "search":
-      return <SearchIcon className="size-3.5 text-cyan-600/70" />;
-    case "web":
-      return <GlobeIcon className="size-3.5 text-sky-600/70" />;
-    case "skill":
-      return <SparklesIcon className="size-3.5 text-violet-500/70" />;
-    default:
-      return <WrenchIcon className="size-3.5 text-muted-foreground/50" />;
-  }
-}
-
-function HistoryToolRow({
-  tool,
-  context,
-}: {
-  tool: TimelineTool;
-  context: TimelineRenderContext;
-}) {
-  const { config, labels } = context;
-  const [open, setOpen] = useState(false);
-  const formatter = config.toolActivityFormatter ?? formatToolActivity;
-  const detail = formatter(tool).replace(/\s+/g, " ").trim() || tool.name;
-  const activity: TimelineLatestActivity = {
-    kind: "tool",
-    text: detail,
-    fullText: detail,
-    streaming: tool.status === "running",
-    status: tool.status,
-    toolName: tool.name,
-    category: toolActivityCategory(tool.name),
-  };
-  const statusLabel = getActivityStatusLabel(activity, labels);
-  const details = useMemo(() => toolDetailsText(tool), [tool]);
-  const hasDetails = Boolean(details);
-  const failed = tool.status === "error";
-  const labelWidth = activityLabelWidth(config.locale);
-  const isShell = activity.category === "shell";
-  return (
-    <div className={cn("-mx-2 rounded-lg", config.classNames.tool)}>
-      <button
-        className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-        type="button"
-        aria-expanded={hasDetails ? open : undefined}
-        onClick={() => {
-          if (hasDetails) setOpen((value) => !value);
-        }}
-      >
-        <span className="grid h-5 w-3.5 shrink-0 place-items-center">
-          <ActivityIcon activity={activity} />
-        </span>
-        <span
-          className={cn(
-            "shrink-0 whitespace-nowrap text-right text-[12px] font-medium leading-5",
-            labelWidth,
-            failed ? "text-destructive/90" : "text-muted-foreground/75",
-          )}
-        >
-          {statusLabel}
-        </span>
-        <span className="shrink-0 text-[12px] leading-5 text-muted-foreground/30">
-          {labels.activitySeparator}
-        </span>
-        <span
-          className={cn(
-            "min-w-0 flex-1 truncate text-[13px] leading-5",
-            isShell && "font-mono text-[12px]",
-            failed ? "text-destructive/90" : "text-foreground/80",
-          )}
-        >
-          {detail}
-        </span>
-        {hasDetails ? (
-          <ChevronRightIcon
-            className={cn(
-              "size-3.5 shrink-0 text-muted-foreground/40 transition-transform",
-              open && "rotate-90",
-            )}
-          />
-        ) : (
-          <span className="size-3.5 shrink-0" aria-hidden="true" />
-        )}
-      </button>
-      {hasDetails && open ? (
-        <div className="mr-2 mb-2 ml-9 rounded-lg bg-muted/35 px-3 py-2">
-          <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-[11.5px] leading-relaxed text-muted-foreground">
-            {details}
-          </pre>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
 function ActivityHistoryBlock({
   block,
   context,
@@ -305,7 +156,7 @@ function ActivityHistoryBlock({
         <span
           className={cn(
             "shrink-0 whitespace-nowrap text-right text-[12px] font-medium leading-5 text-muted-foreground/75",
-            activityLabelWidth(config.locale),
+            activityLabelWidthClass(config.locale),
           )}
         >
           {block.streaming
@@ -331,21 +182,11 @@ function ActivityHistoryBlock({
     }
     return (
       <div className="space-y-0.5">
-        {block.tools.map((tool) => {
-          const hasCustom =
-            Boolean(config.toolRenderers[tool.name]) ||
-            Boolean(config.renderTool) ||
-            Boolean(config.components.Tool);
-          return (
-            <div key={tool.id} className={cn(config.classNames.tool)}>
-              {hasCustom ? (
-                <ToolView tool={tool} context={context} plain />
-              ) : (
-                <HistoryToolRow tool={tool} context={context} />
-              )}
-            </div>
-          );
-        })}
+        {block.tools.map((tool) => (
+          <div key={tool.id} className={cn(config.classNames.tool)}>
+            <ToolView tool={tool} context={context} plain />
+          </div>
+        ))}
       </div>
     );
   }
@@ -367,7 +208,7 @@ function ActivityHistoryBlock({
         <span
           className={cn(
             "shrink-0 whitespace-nowrap text-right text-[12px] font-medium leading-5 text-muted-foreground/75",
-            activityLabelWidth(config.locale),
+            activityLabelWidthClass(config.locale),
           )}
         >
           {labels.historyModelOutput}
@@ -429,7 +270,7 @@ function DefaultActivityFold({
         <span
           className={cn(
             "shrink-0 whitespace-nowrap text-right text-[12px] font-medium leading-5",
-            activityLabelWidth(config.locale),
+            activityLabelWidthClass(config.locale),
             running
               ? "text-foreground/75"
               : failed

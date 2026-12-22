@@ -146,7 +146,7 @@ export function formatToolActivity(tool: TimelineTool): string {
   const category = toolActivityCategory(tool.name);
   if (category === "shell") {
     const command = commandOfTool(tool);
-    return command ? `$ ${command}` : tool.name;
+    return command ?? tool.name;
   }
   if (
     category === "read" ||
@@ -251,6 +251,38 @@ export function getLatestTimelineActivity(
     }
   }
   return emptyThinkingFallback;
+}
+
+export function activityLabelWidthClass(locale: string): string {
+  return locale === "en" ? "w-[7rem]" : "w-[5.25rem]";
+}
+
+export function toolActivityFromLegacy(
+  input: {
+    name: string;
+    state: "running" | "ok" | "fail";
+    args?: unknown;
+  },
+  formatTool: TimelineToolActivityFormatter = formatToolActivity,
+): TimelineLatestActivity {
+  const status: TimelineLatestActivity["status"] =
+    input.state === "running" ? "running" : input.state === "ok" ? "ok" : "error";
+  const tool: TimelineTool = {
+    id: "tool",
+    name: input.name,
+    args: input.args,
+    status,
+  };
+  const detail = formatTool(tool).replace(/\s+/g, " ").trim() || input.name;
+  return {
+    kind: "tool",
+    text: detail,
+    fullText: detail,
+    streaming: status === "running",
+    status,
+    toolName: input.name,
+    category: toolActivityCategory(input.name),
+  };
 }
 
 export function getActivityStatusLabel(

@@ -152,7 +152,7 @@ test("Timeline renders neutral model with custom renderers, labels and blocks", 
 
   const text = view.container.textContent ?? "";
   assert.match(text, /Hello timeline/);
-  assert.match(text, /\$ echo hi/);
+  assert.match(text, /Ran: echo hi/);
   assert.match(text, /TEXT:final answer/);
   assert.match(text, /CUSTOM_BLOCK/);
   assert.match(text, /report\.md/);
@@ -606,7 +606,7 @@ test("activity fold shows the latest thinking/tool line and follows updates", as
   );
   let trigger = view.container.querySelector('button[aria-label="Steps"]');
   assert.ok(trigger);
-  assert.match(trigger.textContent ?? "", /\$ npm test -- --coverage/);
+  assert.match(trigger.textContent ?? "", /Ran: npm test -- --coverage/);
   assert.match(view.container.textContent ?? "", /最终回答/);
   assert.doesNotMatch(view.container.textContent ?? "", /Completed/);
   const ticker = view.container.querySelector(".hibo-activity-line");
@@ -631,7 +631,7 @@ test("activity fold shows the latest thinking/tool line and follows updates", as
   });
   trigger = view.container.querySelector('button[aria-label="Steps"]');
   assert.match(trigger.textContent ?? "", /正在分析覆盖率/);
-  assert.doesNotMatch(trigger.textContent ?? "", /\$ npm test/);
+  assert.doesNotMatch(trigger.textContent ?? "", /npm test/);
   assert.doesNotMatch(trigger.textContent ?? "", /Completed/);
   await view.unmount();
   store.dispose();
@@ -662,7 +662,7 @@ test("activity status prefixes describe thinking, reading and skill stages", asy
   await renderWithBlocks([
     { kind: "thinking", id: "th-done", text: "第一行\n先扫描 tests 目录" },
   ]);
-  assert.match(triggerText(), /Analysis complete: 先扫描 tests 目录/);
+  assert.match(triggerText(), /Finished analyzing: 先扫描 tests 目录/);
 
   await renderWithBlocks(
     [
@@ -681,7 +681,7 @@ test("activity status prefixes describe thinking, reading and skill stages", asy
     ],
     "running",
   );
-  assert.match(triggerText(), /Reading file: src\/App\.tsx/);
+  assert.match(triggerText(), /Reading: src\/App\.tsx/);
 
   await renderWithBlocks([
     {
@@ -697,7 +697,7 @@ test("activity status prefixes describe thinking, reading and skill stages", asy
       ],
     },
   ]);
-  assert.match(triggerText(), /File read: src\/App\.tsx/);
+  assert.match(triggerText(), /Read: src\/App\.tsx/);
 
   await renderWithBlocks([
     {
@@ -713,7 +713,7 @@ test("activity status prefixes describe thinking, reading and skill stages", asy
       ],
     },
   ]);
-  assert.match(triggerText(), /Skill loaded: hips-workspace-tools/);
+  assert.match(triggerText(), /Loaded skill: hips-workspace-tools/);
 
   await renderWithBlocks([
     {
@@ -765,16 +765,17 @@ test("expanded process history labels thought, model output and tool items", asy
   const text = view.container.textContent ?? "";
   assert.match(text, /Thought/);
   assert.match(text, /思考正文/);
-  assert.match(text, /Model output/);
+  assert.match(text, /Note/);
   assert.match(text, /中间模型输出/);
-  assert.match(text, /File read/);
+  assert.match(text, /Read/);
   assert.match(text, /src\/App\.tsx/);
   assert.match(text, /最终回答/);
   const toolRow = Array.from(
     view.container.querySelectorAll('[data-slot="collapsible-content"] button'),
-  ).find((button) => button.textContent?.includes("File read"));
+  ).find((button) => button.textContent?.includes("src/App.tsx"));
   await click(toolRow);
   assert.match(view.container.textContent ?? "", /read output/);
+  assert.ok(view.container.querySelector('[data-slot="collapsible-content"] [data-slot="collapsible-content"]'));
   await view.unmount();
 });
 

@@ -1,6 +1,6 @@
 {
   "name": "hibo-dialogue-ui",
-  "version": "2.3.3",
+  "version": "2.4.0",
   "description": "Generic React dialogue timeline framework with neutral model, adapters, theming and Composer.",
   "type": "module",
   "sideEffects": [
